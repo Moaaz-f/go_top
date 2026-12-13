@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat</title>
+  <link rel="icon" type="image/png" href="your website.png">
+  <link href="https://googleapis.com" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root { --text-color: #ffffff; }
+    body.dark-mode { --text-color: #3e2723; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Poppins', 'Cairo', sans-serif;
+      background-image: url('bridge.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      transition: background-image 0.4s ease, color 0.3s;
+    }
+    body.dark-mode { background-image: url('dark-image.jpg'); }
+    body.dark-mode * { color: var(--text-color) !important; }
+
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .chat-wrapper {
+      max-width: 800px;
+      margin: auto;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      position: relative;
+    }
+
+    #chat-box {
+      height: 400px;
+      overflow-y: auto;
+      padding: 15px;
+      margin-bottom: 15px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg-bubble {
+      position: relative;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 10px 15px;
+      border-radius: 14px;
+      max-width: 85%;
+      word-wrap: break-word;
+    }
+    .msg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 5px;
+    }
+    .msg-sender {
+      font-size: 13px;
+      font-weight: 800;
+      opacity: 0.85;
+    }
+    .del-btn {
+      background: rgba(239, 68, 68, 0.25);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .del-btn:hover { background: rgba(239, 68, 68, 0.6); }
+
+    .msg-img {
+      max-width: 100%;
+      max-height: 250px;
+      border-radius: 10px;
+      margin-top: 6px;
+      display: block;
+    }
+    .msg-audio {
+      width: 260px;
+      max-width: 100%;
+      height: 38px;
+      margin-top: 6px;
+    }
+    .msg-file {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .emoji-picker {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 12px;
+    }
+    .emoji-picker.show { display: flex; }
+    .emoji-item {
+      font-size: 22px;
+      cursor: pointer;
+      transition: transform 0.15s;
+      user-select: none;
+    }
+    .emoji-item:hover { transform: scale(1.25); }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .chat-input {
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.15);
+      color: inherit;
+      font-family: inherit;
+      outline: none;
+    }
+    .chat-input::placeholder { color: inherit; opacity: 0.7; }
+    #username { width: 140px; }
+    #message-input { flex: 1; min-width: 160px; }
+
+    .tool-btn {
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.15);
+      font-size: 18px;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .tool-btn:hover { background: rgba(255, 255, 255, 0.3); transform: scale(1.05); }
+    .tool-btn.recording {
+      background: #ef4444 !important;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 50% { opacity: 0.6; } }
+
+    .send-btn {
+      padding: 11px 20px;
+      border-radius: 12px;
+      border: none;
+      background: #38bdf8;
+      color: #0f172a !important;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #upload-status {
+      font-size: 13px;
+      margin-bottom: 8px;
+      font-weight: 600;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="index.html" class="nav-btn" data-en="⬅ Back to Home" data-ar="⬅ العودة للرئيسية">⬅ Back to Home</a>
+    <div style="display: flex; gap: 10px;">
+      <button class="nav-btn" id="lang-btn" onclick="toggleLanguage()">🌐 عربي</button>
+      <button class="nav-btn" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
+    </div>
+  </nav>
+
+  <div class="chat-wrapper">
+    <h2 style="margin-top: 0;" data-en="💬 Our Chat" data-ar="💬 جروبنا">💬 Public Community Chat</h2>
+    
+    <div id="chat-box">
+      <div id="loading-msg" style="text-align: center; opacity: 0.7;">Loading messages...</div>
+    </div>
+
+    <div id="upload-status"></div>
+    <div class="emoji-picker" id="emoji-picker"></div>
+
+    <form class="input-group" onsubmit="sendMessage(event)">
+      <input type="text" id="username" class="chat-input" placeholder="Your Name..." required maxlength="25">
+      <button type="button" class="tool-btn" onclick="toggleEmoji()" title="Emoji">😀</button>
+      <input type="file" id="file-input" style="display: none;" onchange="handleFileUpload(event)">
+      <button type="button" class="tool-btn" onclick="document.getElementById('file-input').click()" title="Attach File/Image">📎</button>
+      <button type="button" class="tool-btn" id="mic-btn" onclick="toggleRecording()" title="Voice Message">🎤</button>
+      <input type="text" id="message-input" class="chat-input" placeholder="Write a message..." maxlength="300">
+      <button type="submit" class="send-btn" data-en="Send 🚀" data-ar="إرسال 🚀">Send 🚀</button>
+    </form>
+  </div>
+
+  <script>
+    const supabaseUrl = 'https://oaafbxgktypyiucluwsg.supabase.co';
+    const supabaseKey = 'sb_publishable_mRQ8C3uHqw_o7G0PLlls2Q_6Batw86o';
+    const _supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+    const chatBox = document.getElementById('chat-box');
+    const statusEl = document.getElementById('upload-status');
+
+    // 1. لوحة الإيموجي
+    const emojis = ['😀','😂','😍','🥰','😎','🤔','😭','😡','👍','👎','👏','🙌','🔥','❤️','💔','🎉','✨','🚀','💯','✅','☕','⚽','💻','🎵','🤬','💫'];
+    const emojiPicker = document.getElementById('emoji-picker');
+    emojis.forEach(em => {
+      const span = document.createElement('span');
+      span.className = 'emoji-item';
+      span.textContent = em;
+      span.onclick = () => {
+        const input = document.getElementById('message-input');
+        input.value += em;
+        input.focus();
+      };
+      emojiPicker.appendChild(span);
+    });
+
+    function toggleEmoji() {
+      emojiPicker.classList.toggle('show');
+    }
+
+    // 2. رسم وعرض الرسائل والمرفقات
+    function renderMessage(msg) {
+      const loadingEl = document.getElementById('loading-msg');
+      if (loadingEl) loadingEl.remove();
+      if (document.getElementById(`msg-${msg.id}`)) return;
+
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'msg-bubble';
+      msgDiv.id = `msg-${msg.id}`;
+
+      const header = document.createElement('div');
+      header.className = 'msg-header';
+
+      const senderEl = document.createElement('div');
+      senderEl.className = 'msg-sender';
+      const timeStr = msg.time || (msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+      senderEl.textContent = `${msg.name} • ${timeStr}`;
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-btn';
+      delBtn.textContent = '🗑️';
+      delBtn.onclick = () => deleteMessage(msg.id);
+
+      header.appendChild(senderEl);
+      header.appendChild(delBtn);
+      msgDiv.appendChild(header);
+
+      if (msg.text) {
+        const textEl = document.createElement('div');
+        textEl.textContent = msg.text;
+        msgDiv.appendChild(textEl);
+      }
+
+      if (msg.file_url) {
+        if (msg.file_type && msg.file_type.startsWith('image/')) {
+          const img = document.createElement('img');
+          img.src = msg.file_url;
+          img.className = 'msg-img';
+          msgDiv.appendChild(img);
+        } else if (msg.file_type && msg.file_type.startsWith('audio/')) {
+          const audio = document.createElement('audio');
+          audio.src = msg.file_url;
+          audio.controls = true;
+          audio.className = 'msg-audio';
+          msgDiv.appendChild(audio);
+        } else {
+          const link = document.createElement('a');
+          link.href = msg.file_url;
+          link.target = '_blank';
+          link.className = 'msg-file';
+          link.textContent = `📄 ${msg.file_name || 'Download File'}`;
+          msgDiv.appendChild(link);
+        }
+      }
+
+      chatBox.appendChild(msgDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // 3. حذف الرسالة
+    async function deleteMessage(id) {
+      if (!confirm('هل تريد حذف هذه الرسالة؟')) return;
+      const { error } = await _supabase.from('messages').delete().eq('id', id);
+      if (error) {
+        alert('فشل الحذف: ' + error.message);
+      } else {
+        const el = document.getElementById(`msg-${id}`);
+        if (el) el.remove();
+      }
+    }
+    // 4. تحميل الرسائل القديمة والاستماع اللحظي
+    async function loadMessages() {
+      const { data, error } = await _supabase.from('messages').select('*').order('id', { ascending: true });
+      if (error) {
+        chatBox.innerHTML = `<div style="text-align:center; color:#fca5a5;">خطأ: ${error.message}</div>`;
+        return;
+      }
+      chatBox.innerHTML = '';
+      if (data.length === 0) {
+        chatBox.innerHTML = '<div id="loading-msg" style="text-align: center; opacity: 0.7;">لا توجد رسائل بعد. ابدأ المحادثة!</div>';
+      } else {
+        data.forEach(renderMessage);
+      }
+    }
+
+    _supabase
+      .channel('public-chat-channel')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+        renderMessage(payload.new);
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, payload => {
+        const el = document.getElementById(`msg-${payload.old.id}`);
+        if (el) el.remove();
+      })
+      .subscribe();
+
+    // 5. إرسال رسالة نصية
+    async function sendMessage(e) {
+      e.preventDefault();
+      const name = document.getElementById('username').value.trim();
+      const msgInput = document.getElementById('message-input');
+      const text = msgInput.value.trim();
+      if (!name || !text) return;
+
+      localStorage.setItem('chatUsername', name);
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      msgInput.value = '';
+      emojiPicker.classList.remove('show');
+
+      await _supabase.from('messages').insert([{ name, text, time }]);
+    }
+
+    // 6. رفع الملفات والصور إلى Supabase Storage
+    async function uploadToStorage(fileBlob, fileName, fileType) {
+      const name = document.getElementById('username').value.trim();
+      if (!name) {
+        alert('اكتب اسمك أولاً قبل إرسال ملف أو تسجيل صوتي!');
+        return;
+      }
+      localStorage.setItem('chatUsername', name);
+
+      statusEl.style.display = 'block';
+      statusEl.textContent = '⏳ جاري الرفع والإرسال...';
+
+      const uniqueName = `${Date.now()}_${fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error } = await _supabase.storage.from('chat-files').upload(uniqueName, fileBlob, {
+        contentType: fileType
+      });
+
+      if (error) {
+        statusEl.style.display = 'none';
+        alert('فشل رفع الملف: ' + error.message);
+        return;
+      }
+
+      const { data: urlData } = _supabase.storage.from('chat-files').getPublicUrl(uniqueName);
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await _supabase.from('messages').insert([{
+        name: name,
+        text: '',
+        time: time,
+        file_url: urlData.publicUrl,
+        file_type: fileType,
+        file_name: fileName
+      }]);
+
+      statusEl.style.display = 'none';
+    }
+
+    function handleFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      uploadToStorage(file, file.name, file.type || 'application/octet-stream');
+      e.target.value = '';
+    }
+
+    // 7. التسجيل الصوتي بالميكروفون
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    async function toggleRecording() {
+      const micBtn = document.getElementById('mic-btn');
+      const name = document.getElementById('username').value.trim();
+      if (!name) {
+        alert('اكتب اسمك أولاً قبل التسجيل الصوتي!');
+        return;
+      }
+
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          audioChunks = [];
+
+          mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+          mediaRecorder.onstop = () => {
+            const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            uploadToStorage(audioBlob, 'voice-message.webm', 'audio/webm');
+            stream.getTracks().forEach(track => track.stop());
+          };
+
+          mediaRecorder.start();
+          isRecording = true;
+          micBtn.classList.add('recording');
+          statusEl.style.display = 'block';
+          statusEl.textContent = '🔴 جاري التسجيل... اضغط على الميكروفون مرة أخرى للإرسال';
+        } catch (err) {
+          alert('لم يتم السماح بالوصول للميكروفون: ' + err.message);
+        }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        micBtn.classList.remove('recording');
+      }
+    }
+
+    // 8. الإعدادات العامة (الاسم المحفوظ + الدارك مود + اللغة)
+    const savedName = localStorage.getItem('chatUsername');
+    if (savedName) document.getElementById('username').value = savedName;
+    loadMessages();
+
+    if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+    function toggleTheme() {
+      document.body.classList.toggle('dark-mode');
+      localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+    }
+
+    let currentLang = localStorage.getItem('lang') || 'en';
+    function applyLang(lang) {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('lang-btn').innerText = lang === 'ar' ? '🌐 English' : '🌐 عربي';
+      document.querySelectorAll('[data-en]').forEach(el => el.innerText = el.getAttribute(`data-${lang}`));
+    }
+    function toggleLanguage() {
+      currentLang = currentLang === 'en' ? 'ar' : 'en';
+      localStorage.setItem('lang', currentLang);
+      applyLang(currentLang);
+    }
+    applyLang(currentLang);
+  </script>
+</body>
+</html>
