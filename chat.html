@@ -201,6 +201,8 @@
     }
     /* شريط المتواجدين ومؤشر الكتابة */
     .chat-status-bar {
+      
+
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -362,6 +364,13 @@
       cursor: not-allowed;
       background: rgba(0, 0, 0, 0.25);
     }
+ .pin-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 2px;
+    }
   </style>
 </head>
 <body>
@@ -386,10 +395,19 @@
   </nav>
 
   <div class="chat-wrapper">
-    <h2 style="margin-top: 0;" data-en="💬 Our Chat" data-ar="💬 جروبنا">💬 Public Community Chat</h2>
+    <h2 style="margin-top: 0;" data-en="💬 Our Chat" data-ar="💬 الشات">💬 Public Community Chat</h2>
+      <h3 style="color:black">🤖 write"@ai " before your message, T.V well answer you.</h3>
         <div class="chat-status-bar">
+<button type="button" id="admin-login-btn" onclick="toggleAdminMode()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:13px;" title="دخول الأدمن">🔒 أدمن</button>
       <div><span class="online-dot"></span><span id="online-count">1</span> متصل الآن</div>
       <div id="typing-indicator"></div>
+    </div>
+    <!-- شريط الرسائل المثبتة (حد أقصى 5) -->
+    <div id="pinned-bar">
+      <div class="pinned-header">
+        <span>📌 الرسائل المثبتة (<span id="pinned-count">0</span>/5)</span>
+      </div>
+      <div id="pinned-list"></div>
     </div>
 
     <div id="chat-box">
@@ -408,7 +426,7 @@
       <button type="button" class="tool-btn" onclick="toggleEmoji()" title="Emoji">😀</button>
       <input type="file" id="file-input" style="display: none;" onchange="handleFileUpload(event)">
       <button type="button" class="tool-btn" onclick="document.getElementById('file-input').click()" title="Attach File/Image">📎</button>
-      <button type="button" class="tool-btn" id="mic-btn" onclick="toggleRecording()" title="Voice Message">🎤</button>
+      <button type="button" class="tool-btn" id="mic-btn" onclick="toggleRecording()" title="Voice Message">🎙️</button>
       <textarea id="message-input" class="chat-input" rows="1" placeholder="Write a message..." required maxlength="1000"></textarea>
 
       <button type="submit" class="send-btn" data-en="Send 🚀" data-ar="إرسال 🚀">Send 🚀</button>
@@ -429,6 +447,96 @@
     if (!myUserId) {
       myUserId = 'user_' + Math.random().toString(36).substring(2, 12);
       localStorage.setItem('chatUserId', myUserId);
+    }
+    // 🔐 إعدادات الأدمن والتثبيت (حد أقصى 5 رسائل)
+    const ADMIN_PASSWORD = '67SIXSEVEN!!'; // غيرها لكلمة سرك
+    let isAdmin = localStorage.getItem('chatIsAdmin') === 'true';
+    let allMessagesCache = [];
+
+    function updateAdminButtonUI() {
+      const btn = document.getElementById('admin-login-btn');
+      if (btn) {
+        btn.textContent = isAdmin ? '👑 أدمن (مفعّل)' : '🔒 أدمن';
+        btn.style.color = isAdmin ? '#fbbf24' : 'inherit';
+      }
+    }
+    updateAdminButtonUI();
+
+    function toggleAdminMode() {
+      if (isAdmin) {
+        if (confirm('هل تريد تسجيل الخروج من وضع الأدمن؟')) {
+          isAdmin = false;
+          localStorage.removeItem('chatIsAdmin');
+          location.reload();
+        }
+      } else {
+        const pass = prompt('أدخل كلمة سر الأدمن:');
+        if (pass === ADMIN_PASSWORD) {
+          isAdmin = true;
+          localStorage.setItem('chatIsAdmin', 'true');
+          alert('تم تفعيل وضع الأدمن بنجاح 👑');
+          location.reload();
+        } else if (pass !== null) {
+          alert('كلمة السر غير صحيحة!');
+        }
+      }
+    }
+
+    function updatePinnedBar(messagesList) {
+      const pinnedBar = document.getElementById('pinned-bar');
+      const pinnedListEl = document.getElementById('pinned-list');
+      const pinnedCountEl = document.getElementById('pinned-count');
+      if (!pinnedBar || !pinnedListEl) return;
+
+      const pinnedMsgs = messagesList.filter(m => m.is_pinned);
+      if (pinnedCountEl) pinnedCountEl.textContent = pinnedMsgs.length;
+
+      if (pinnedMsgs.length === 0) {
+        pinnedBar.style.display = 'none';
+        return;
+      }
+
+      pinnedBar.style.display = 'block';
+      pinnedListEl.innerHTML = '';
+
+      pinnedMsgs.forEach(m => {
+        const item = document.createElement('div');
+        item.className = 'pinned-item';
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = `• ${m.name}: ${m.text || '📎 مرفق'}`;
+        item.appendChild(textSpan);
+
+        if (isAdmin) {
+          const unpinBtn = document.createElement('button');
+          unpinBtn.className = 'pin-btn';
+          unpinBtn.textContent = '❌';
+          unpinBtn.title = 'إلغاء التثبيت';
+          unpinBtn.onclick = () => togglePinMessage(m.id, false);
+          item.appendChild(unpinBtn);
+        }
+
+        pinnedListEl.appendChild(item);
+      });
+    }
+
+    async function togglePinMessage(id, shouldPin) {
+      if (!isAdmin) return;
+
+      if (shouldPin) {
+        const currentPinnedCount = allMessagesCache.filter(m => m.is_pinned).length;
+        if (currentPinnedCount >= 5) {
+          alert('⚠️ وصلت للحد الأقصى (5 رسائل مثبتة)! قم بإلغاء تثبيت رسالة قديمة أولاً.');
+          return;
+        }
+      }
+
+      const { error } = await _supabase
+        .from('messages')
+        .update({ is_pinned: shouldPin })
+        .eq('id', id);
+
+      if (error) alert('خطأ في التثبيت: ' + error.message);
     }
 
     let currentReply = null;
@@ -501,7 +609,7 @@
     }
 
     // 5. لوحة الإيموجي
-    const emojis = ['😀','😂','😍','🥰','😎','🤔','😭','😡','👍','👎','👏','🙌','🔥','❤️','💔','🎉','✨','🚀','💯','✅','☕','⚽','💻','🎵'];
+    const emojis = ['😀','😂','😍','🥰','😎','🤔','😭','😡','👍','👎','👏','🙌','🔥','❤️','💔','🎉','✨','🚀','💯','✅','☕','⚽','💻','🎵','🤬','💫','💲','❌','🧬','🍴','🩴','🍔','🚗','‼️','🎙️'];
     const emojiPicker = document.getElementById('emoji-picker');
     if (emojiPicker) {
       emojis.forEach(em => {
@@ -532,12 +640,13 @@
     }
 
     // 7. رسم الرسائل (مع الأفاتار + النسخ + التنزيل + الروابط)
-    function renderMessage(msg) {
+     function renderMessage(msg) {
       const loadingEl = document.getElementById('loading-msg');
       if (loadingEl) loadingEl.remove();
       if (document.getElementById(`msg-${msg.id}`)) return;
 
-      const isMine = (msg.user_id === myUserId) || (!msg.user_id);
+      // التحقق الدقيق: الرسالة ملكك فقط إذا تطابق المعرّف
+      const isMine = msg.user_id === myUserId;
 
       // حاوية الصف (الأفاتار + فقاعة الرسالة)
       const rowDiv = document.createElement('div');
@@ -563,13 +672,13 @@
       const senderEl = document.createElement('div');
       senderEl.className = 'msg-sender';
       const timeStr = msg.time || (msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
-      senderEl.textContent = `${msg.user_id === myUserId ? 'أنت (' + msg.name + ')' : msg.name} • ${timeStr}`;
+      senderEl.textContent = `${isMine ? 'أنت (' + msg.name + ')' : msg.name} • ${timeStr}`;
 
       const actionsDiv = document.createElement('div');
       actionsDiv.style.display = 'flex';
       actionsDiv.style.gap = '4px';
 
-      // زر الرد
+      // زر الرد (متاح للجميع)
       const replyBtn = document.createElement('button');
       replyBtn.className = 'reply-btn';
       replyBtn.textContent = '↩️';
@@ -577,21 +686,21 @@
       replyBtn.onclick = () => setReply(msg.id, msg.name, msg.text);
       actionsDiv.appendChild(replyBtn);
 
-      // زر نسخ النص (Copy)
+      // زر نسخ النص (متاح للجميع)
       if (msg.text) {
         const copyBtn = document.createElement('button');
         copyBtn.className = 'copy-btn';
         copyBtn.textContent = '📋';
         copyBtn.title = 'نسخ الرسالة';
         copyBtn.onclick = () => {
-          navigator.clipboard.writeText(msg.text.replace(' (معدّلة)', ''));
+          navigator.clipboard.writeText(msg.text.replace('', ''));
           copyBtn.textContent = '✅';
           setTimeout(() => { copyBtn.textContent = '📋'; }, 1500);
         };
         actionsDiv.appendChild(copyBtn);
       }
 
-      // زر تنزيل الملف أو الصورة (Download)
+      // زر تنزيل الملف أو الصورة (متاح للجميع)
       if (msg.file_url) {
         const dlBtn = document.createElement('a');
         dlBtn.className = 'download-btn';
@@ -603,16 +712,28 @@
         actionsDiv.appendChild(dlBtn);
       }
 
-      // أزرار التعديل والحذف
-      if (isMine) {
-        if (msg.text) {
-          const editBtn = document.createElement('button');
-          editBtn.className = 'edit-btn';
-          editBtn.textContent = '✏️';
-          editBtn.title = 'تعديل';
-          editBtn.onclick = () => editMessage(msg.id);
-          actionsDiv.appendChild(editBtn);
-        }
+      // زر التثبيت (يظهر للأدمن فقط)
+      if (isAdmin) {
+        const pinBtn = document.createElement('button');
+        pinBtn.className = 'pin-btn';
+        pinBtn.textContent = msg.is_pinned ? '📍' : '📌';
+        pinBtn.title = msg.is_pinned ? 'إلغاء التثبيت' : 'تثبيت الرسالة';
+        pinBtn.onclick = () => togglePinMessage(msg.id, !msg.is_pinned);
+        actionsDiv.appendChild(pinBtn);
+      }
+
+      // زر التعديل (يظهر لصاحب الرسالة أو للأدمن على أي رسالة)
+      if ((isMine || isAdmin) && msg.text) {
+        const editBtn = document.createElement('button');
+        editBtn.className = 'edit-btn';
+        editBtn.textContent = '✏️';
+        editBtn.title = 'تعديل';
+        editBtn.onclick = () => editMessage(msg.id);
+        actionsDiv.appendChild(editBtn);
+      }
+
+      // زر الحذف (يظهر لصاحب الرسالة أو للأدمن على أي رسالة)
+      if (isMine || isAdmin) {
         const delBtn = document.createElement('button');
         delBtn.className = 'del-btn';
         delBtn.textContent = '🗑️';
@@ -685,8 +806,7 @@
       chatBox.scrollTop = chatBox.scrollHeight;
     }
 
-    // 5. التفاعل مع رسالة
-        // 5. التفاعل مع رسالة (تفاعل واحد لكل شخص: ضغطة للإضافة وضغطة للإلغاء)
+    // 5. التفاعل مع رسالة (تفاعل واحد لكل شخص)
     async function addReaction(id, emoji) {
       const storageKey = `reacted_${id}_${emoji}`;
       const alreadyReacted = localStorage.getItem(storageKey) === 'true';
@@ -701,11 +821,9 @@
       const updatedReacts = data.reactions || { '❤️': 0, '👍': 0 };
 
       if (alreadyReacted) {
-        // إذا كان قد تفاعل مسبقاً، نلغي التفاعل وننقص 1
         updatedReacts[emoji] = Math.max(0, (updatedReacts[emoji] || 0) - 1);
         localStorage.removeItem(storageKey);
       } else {
-        // إذا لم يتفاعل، نضيف 1 ونحفظ أنه تفاعل
         updatedReacts[emoji] = (updatedReacts[emoji] || 0) + 1;
         localStorage.setItem(storageKey, 'true');
       }
@@ -716,12 +834,11 @@
         .eq('id', id);
     }
 
-
     // 6. تعديل وحذف الرسائل
     async function editMessage(id) {
       const textEl = document.getElementById(`text-${id}`);
       if (!textEl) return;
-      const oldText = textEl.textContent.replace(' (', '');
+      const oldText = textEl.textContent.replace(' ', '');
       const newText = prompt('عدّل رسالتك:', oldText);
       if (!newText || newText.trim() === '' || newText.trim() === oldText) return;
 
@@ -736,7 +853,7 @@
       if (error) alert('فشل الحذف: ' + error.message);
     }
 
-    // 7. جلب الرسائل القديمة
+    // 7. جلب الرسائل القديمة وتحديث شريط المثبتة
     async function loadMessages() {
       const { data, error } = await _supabase
         .from('messages')
@@ -747,29 +864,42 @@
         chatBox.innerHTML = `<div style="text-align:center; color:#fca5a5;">خطأ: ${error.message}</div>`;
         return;
       }
+
+      allMessagesCache = data || [];
+      updatePinnedBar(allMessagesCache);
+
       chatBox.innerHTML = '';
-      if (!data || data.length === 0) {
+      if (allMessagesCache.length === 0) {
         chatBox.innerHTML = '<div id="loading-msg" style="text-align: center; opacity: 0.7;">لا توجد رسائل بعد. ابدأ المحادثة!</div>';
       } else {
-        data.forEach(renderMessage);
+        allMessagesCache.forEach(renderMessage);
       }
     }
 
-    // 8. قناة Realtime (للرسائل + التعديل + الحذف + المتواجدين + مؤشر الكتابة)
+    // 8. قناة Realtime (تُحدّث الرسائل وشريط المثبتة لحظياً عند الجميع)
     const chatChannel = _supabase.channel('public-chat-room', {
       config: { presence: { key: myUserId } }
     });
 
     chatChannel
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+        allMessagesCache.push(payload.new);
+        updatePinnedBar(allMessagesCache);
         renderMessage(payload.new);
         if (payload.new.user_id !== myUserId) {
           playNotificationSound();
+          triggerTabNotification();
         }
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, payload => {
+        const idx = allMessagesCache.findIndex(m => m.id === payload.new.id);
+        if (idx !== -1) allMessagesCache[idx] = payload.new;
+        updatePinnedBar(allMessagesCache);
+
         const textEl = document.getElementById(`text-${payload.new.id}`);
-        if (textEl && payload.new.text) textEl.textContent = payload.new.text;
+        if (textEl && payload.new.text) {
+          renderTextWithLinks(textEl, payload.new.text);
+        }
 
         const reactBar = document.getElementById(`reacts-${payload.new.id}`);
         if (reactBar && payload.new.reactions) {
@@ -779,6 +909,9 @@
         }
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, payload => {
+        allMessagesCache = allMessagesCache.filter(m => m.id !== payload.old.id);
+        updatePinnedBar(allMessagesCache);
+
         const msgEl = document.getElementById(`msg-${payload.old.id}`);
         if (msgEl) msgEl.remove();
       })
@@ -800,7 +933,6 @@
           await chatChannel.track({ online_at: new Date().toISOString() });
         }
       });
-
     // إرسال إشعار عند الكتابة
     msgInput.addEventListener('input', () => {
       const name = nameInput.value.trim() || 'زائر';
@@ -847,7 +979,7 @@
         const question = text.replace(/@ai|ai@/gi, '').trim();
         if (question) {
           const indicator = document.getElementById('typing-indicator');
-          if (indicator) indicator.textContent = '🤖 AI Bot يكتب الآن...';
+          if (indicator) indicator.textContent = '🤖 T.V يكتب الآن...';
 
           const { data, error: funcError } = await _supabase.functions.invoke('ask-ai', {
             body: { 
@@ -1025,7 +1157,7 @@ async function handleFileUpload(event) {
         mediaRecorder.stop();
         isRecording = false;
         if (micBtn) {
-          micBtn.textContent = '🎤';
+          micBtn.textContent = '🎙️';
           micBtn.style.background = '';
         }
       }
