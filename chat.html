@@ -425,6 +425,25 @@
       align-items: center;
       justify-content: center;
     }
+    .mention-highlight {
+      border: 1.5px solid #fbbf24 !important;
+      background: rgba(251, 191, 36, 0.16) !important;
+    }
+    #online-users-list {
+      display: none;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #86efac;
+    }
+    #char-counter {
+      font-size: 11px;
+      opacity: 0.7;
+      text-align: left;
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -465,11 +484,19 @@
   <div class="chat-wrapper">
     <h2 style="margin-top: 0;" data-en="💬 Our Chat" data-ar="💬 الشات">💬 Public Community Chat</h2>
       <h3 style="color:black">🤖 write"@ai " before your message, T.V well answer you.</h3>
-        <div class="chat-status-bar">
-<button type="button" id="admin-login-btn" onclick="toggleAdminMode()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:13px;" title="دخول الأدمن">🔒 أدمن</button>
-      <div><span class="online-dot"></span><span id="online-count">1</span> متصل الآن</div>
+           <div class="chat-status-bar">
+      <div onclick="toggleOnlineList()" style="cursor: pointer;" title="اضغط لعرض أسماء المتواجدين">
+        <span class="online-dot"></span><span id="online-count">1</span> متصل الآن ▾
+      </div>
       <div id="typing-indicator"></div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button type="button" onclick="shareChatLink()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:13px;" title="مشاركة رابط الشات">🔗 مشاركة</button>
+        <button type="button" id="admin-login-btn" onclick="toggleAdminMode()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:13px;" title="دخول الأدمن">🔒 أدمن</button>
+      </div>
     </div>
+    <div id="online-users-list"></div>
+
+
     <!-- شريط الرسائل المثبتة (حد أقصى 5) -->
     <div id="pinned-bar">
       <div class="pinned-header">
@@ -743,6 +770,20 @@
 
       const msgDiv = document.createElement('div');
       msgDiv.className = `msg-bubble ${isMine ? 'my-msg' : ''}`;
+      // تمييز الرسالة إذا ذُكر اسمك بداخلها
+      const myCurrentName = nameInput.value.trim().toLowerCase();
+      if (!isMine && myCurrentName && msg.text && msg.text.toLowerCase().includes(myCurrentName)) {
+        msgDiv.classList.add('mention-highlight');
+      }
+
+      // الضغط المزدوج للإعجاب (Double Click to Like)
+      msgDiv.ondblclick = () => {
+        const storageKey = `reacted_${msg.id}_❤️`;
+        if (localStorage.getItem(storageKey) !== 'true') {
+          addReaction(msg.id, '❤️');
+        }
+      };
+
 
       // الهيدر
       const header = document.createElement('div');
@@ -999,10 +1040,13 @@
         const msgEl = document.getElementById(`msg-${payload.old.id}`);
         if (msgEl) msgEl.remove();
       })
-      .on('presence', { event: 'sync' }, () => {
+         .on('presence', { event: 'sync' }, () => {
         const state = chatChannel.presenceState();
-        const count = Object.keys(state).length;
-        document.getElementById('online-count').textContent = count;
+        const users = Object.values(state).flat();
+        document.getElementById('online-count').textContent = users.length;
+        const names = users.map(u => u.name || 'زائر').join(' • ');
+        const listEl = document.getElementById('online-users-list');
+        if (listEl) listEl.textContent = `👥 المتواجدون حالياً: ${names}`;
       })
       .on('broadcast', { event: 'typing' }, payload => {
         if (payload.payload.userId !== myUserId) {
@@ -1014,9 +1058,12 @@
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          await chatChannel.track({ online_at: new Date().toISOString() });
+          const currentName = localStorage.getItem('chatUsername') || 'زائر جديد';
+          await chatChannel.track({ name: currentName, online_at: new Date().toISOString() });
         }
       });
+
+
     // إرسال إشعار عند الكتابة
     msgInput.addEventListener('input', () => {
       const name = nameInput.value.trim() || 'زائر';
@@ -1141,7 +1188,7 @@ async function handleFileUpload(event) {
       nameInput.title = 'الاسم مثبت ولا يمكن تغييره';
     }
 
-    function saveInitialName(e) {
+      function saveInitialName(e) {
       e.preventDefault();
       const modalInput = document.getElementById('modal-username');
       const chosenName = modalInput.value.trim();
@@ -1150,8 +1197,15 @@ async function handleFileUpload(event) {
       localStorage.setItem('chatUsername', chosenName);
       lockUsername(chosenName);
       document.getElementById('name-modal').style.display = 'none';
+
+      // ✅ تحديث اسم الزائر في قائمة المتصلين الآن فور دخوله
+      if (typeof chatChannel !== 'undefined') {
+        chatChannel.track({ name: chosenName, online_at: new Date().toISOString() });
+      }
+
       msgInput.focus();
     }
+
 
     const savedName = localStorage.getItem('chatUsername');
     if (savedName) {
@@ -1294,6 +1348,32 @@ async function handleFileUpload(event) {
         window.open(url, '_blank');
       }
     }
+    function toggleOnlineList() {
+      const listEl = document.getElementById('online-users-list');
+      if (listEl) {
+        listEl.style.display = listEl.style.display === 'block' ? 'none' : 'block';
+      }
+    }
+
+        function shareChatLink(btn) {
+      const url = window.location.href;
+      navigator.clipboard.writeText(url);
+      if (btn) {
+        const oldText = btn.textContent;
+        btn.textContent = '✅ تم النسخ!';
+        setTimeout(() => { btn.textContent = oldText; }, 2000);
+      }
+    }
+
+    const charCounter = document.getElementById('char-counter');
+    msgInput.addEventListener('input', () => {
+      if (charCounter) {
+        const len = msgInput.value.length;
+        charCounter.textContent = `${len} / 1000`;
+        charCounter.style.color = len > 900 ? '#f87171' : 'inherit';
+      }
+    });
+
 
   </script>
   <div id="image-lightbox" onclick="this.style.display='none'">
