@@ -371,6 +371,60 @@
       font-size: 13px;
       padding: 2px;
     }
+    #search-messages {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: inherit;
+    }
+    #image-lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    #image-lightbox img {
+      max-width: 92%;
+      max-height: 90vh;
+      border-radius: 12px;
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.7);
+    }
+    .msg-img {
+      cursor: zoom-in;
+      transition: transform 0.2s;
+    }
+    .msg-img:hover {
+      transform: scale(1.02);
+    }
+    #scroll-bottom-btn {
+      display: none;
+      position: fixed;
+      bottom: 95px;
+      left: 25px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      z-index: 900;
+      align-items: center;
+      justify-content: center;
+    }
   </style>
 </head>
 <body>
@@ -423,6 +477,7 @@
       </div>
       <div id="pinned-list"></div>
     </div>
+    <input type="text" id="search-messages" placeholder="🔍 ابحث في الرسائل أو أسماء المرسلين..." onkeyup="filterMessages()">
 
     <div id="chat-box">
       <div id="loading-msg" style="text-align: center; opacity: 0.7;">Loading messages...</div>
@@ -727,15 +782,13 @@
         actionsDiv.appendChild(copyBtn);
       }
 
-      // زر تنزيل الملف أو الصورة (متاح للجميع)
+          // زر تنزيل الملف أو الصورة (Download)
       if (msg.file_url) {
-        const dlBtn = document.createElement('a');
+        const dlBtn = document.createElement('button');
         dlBtn.className = 'download-btn';
-        dlBtn.href = msg.file_url;
-        dlBtn.download = msg.file_name || 'download';
-        dlBtn.target = '_blank';
         dlBtn.textContent = '⬇️';
         dlBtn.title = 'تنزيل المرفق';
+        dlBtn.onclick = () => forceDownload(msg.file_url, msg.file_name || 'file');
         actionsDiv.appendChild(dlBtn);
       }
 
@@ -795,6 +848,10 @@
           const img = document.createElement('img');
           img.src = msg.file_url;
           img.className = 'msg-img';
+          img.onclick = () => {
+            document.getElementById('lightbox-img').src = msg.file_url;
+            document.getElementById('image-lightbox').style.display = 'flex';
+          };
           msgDiv.appendChild(img);
         } else if (msg.file_type && msg.file_type.startsWith('audio/')) {
           const audio = document.createElement('audio');
@@ -1190,7 +1247,58 @@ async function handleFileUpload(event) {
       }
     }
    
+    function filterMessages() {
+      const query = document.getElementById('search-messages').value.toLowerCase().trim();
+      const rows = chatBox.querySelectorAll('.msg-row');
+      rows.forEach(row => {
+        const content = row.textContent.toLowerCase();
+        row.style.display = content.includes(query) ? 'flex' : 'none';
+      });
+    }
+
+    const scrollBtn = document.getElementById('scroll-bottom-btn');
+    chatBox.addEventListener('scroll', () => {
+      const isScrolledUp = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight > 180;
+      if (scrollBtn) scrollBtn.style.display = isScrolledUp ? 'flex' : 'none';
+    });
+
+    function scrollToBottom() {
+      chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: 'smooth' });
+    }
+
+    msgInput.addEventListener('paste', async (e) => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      for (const item of items) {
+        if (item.type.indexOf('image') !== -1) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            await handleFileUpload({ target: { files: [file], value: '' } });
+          }
+        }
+      }
+    });
+    async function forceDownload(url, filename) {
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(blobUrl);
+      } catch (e) {
+        window.open(url, '_blank');
+      }
+    }
 
   </script>
+  <div id="image-lightbox" onclick="this.style.display='none'">
+    <img id="lightbox-img" src="" alt="معاينة الصورة">
+  </div>
+  <button type="button" id="scroll-bottom-btn" onclick="scrollToBottom()" title="النزول لآخر رسالة">⬇️</button>
 </body>
 </html>
