@@ -1156,7 +1156,7 @@ if (msg.text) {
         defaultValue: oldText,
         onConfirm: async (newText) => {
           if (!newText || newText.trim() === '' || newText.trim() === oldText) return;
-          const updatedText = newText.trim() + ' (معدّلة)';
+          const updatedText = newText.trim() + ' ';
           const { error } = await _supabase.from('messages').update({ text: updatedText }).eq('id', id);
           if (error) alert('فشل التعديل: ' + error.message);
         }
