@@ -444,9 +444,62 @@
       text-align: left;
       margin-top: 4px;
     }
+  @keyframes flashHighlight {
+      0% { background-color: rgba(251, 191, 36, 0.55); transform: scale(1.01); }
+      100% { background-color: transparent; transform: scale(1); }
+    }
+    .flash-msg {
+      animation: flashHighlight 1.6s ease-out;
+      border: 1.5px solid #fbbf24 !important;
+    }
+    .reply-quote {
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .reply-quote:hover {
+      opacity: 0.8;
+    }
+    .color-palette {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin: 8px 0;
+      flex-wrap: wrap;
+    }
+    .color-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .color-swatch.selected {
+      border-color: #ffffff;
+      transform: scale(1.2);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+    }
+    .color-swatch.taken {
+      opacity: 0.22;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
+  <!-- نافذة التأكيد والتعديل الموحدة باسم Go_Top says -->
+  <div id="custom-dialog-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); backdrop-filter:blur(16px); align-items:center; justify-content:center; z-index:10001; padding:20px;">
+    <div class="name-modal-box">
+      <div style="font-size:13px; color:#38bdf8; font-weight:bold; margin-bottom:8px;">Go_Top says</div>
+      <h3 id="dialog-title" style="margin-top:0; font-size:18px;">تأكيد</h3>
+      <p id="dialog-message" style="opacity:0.9; font-size:14px; margin-bottom:15px;"></p>
+      <input type="text" id="dialog-input" class="chat-input" style="display:none; width:100%; text-align:right; margin-bottom:15px;">
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="dialog-ok-btn" class="send-btn" style="flex:1;">OK</button>
+        <button type="button" id="dialog-cancel-btn" onclick="closeCustomDialog()" class="chat-input" style="flex:1; cursor:pointer;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- نافذة كلمة سر الأدمن المخصصة باسم موقعك -->
   <div id="admin-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); backdrop-filter:blur(16px); align-items:center; justify-content:center; z-index:9999; padding:20px;">
     <div class="name-modal-box">
@@ -468,6 +521,8 @@
       <p style="opacity: 0.85; font-size: 14px;">يرجى كتابة اسمك للدخول (لكي يراة الجميع):</p>
       <form onsubmit="saveInitialName(event)" style="display: flex; flex-direction: column; gap: 12px; margin-top: 15px;">
         <input type="text" id="modal-username" class="chat-input" placeholder="اكتب اسمك هنا..." required minlength="2" maxlength="25" style="width: 100%; text-align: center;">
+        <div style="font-size: 13px; opacity: 0.85;">اختر لون اسمك (الألوان الباهتة محجوزة):</div>
+        <div id="color-palette" class="color-palette"></div>
         <button type="submit" class="send-btn" style="width: 100%;">دخول المحادثة 🚀</button>
       </form>
     </div>
@@ -558,23 +613,23 @@
     }
     updateAdminButtonUI();
 
-     function toggleAdminMode() {
+      function toggleAdminMode() {
       if (isAdmin) {
-        if (confirm('هل تريد تسجيل الخروج من وضع الأدمن؟')) {
-          isAdmin = false;
-          localStorage.removeItem('chatIsAdmin');
-          location.reload();
-        }
+        openCustomDialog({
+          title: '👑 وضع الأدمن',
+          message: 'هل تريد تسجيل الخروج من وضع الأدمن؟',
+          onConfirm: () => {
+            isAdmin = false;
+            localStorage.removeItem('chatIsAdmin');
+            location.reload();
+          }
+        });
       } else {
         document.getElementById('admin-modal').style.display = 'flex';
         const passInput = document.getElementById('admin-pass-input');
         passInput.value = '';
         passInput.focus();
       }
-    }
-
-    function closeAdminModal() {
-      document.getElementById('admin-modal').style.display = 'none';
     }
 
     function submitAdminPassword(e) {
@@ -586,7 +641,15 @@
         closeAdminModal();
         location.reload();
       } else {
-        alert('كلمة السر غير صحيحة!');
+        closeAdminModal();
+        openCustomDialog({
+          title: '❌ خطأ في الدخول',
+          message: 'كلمة السر غير صحيحة!',
+          onConfirm: () => {
+            document.getElementById('admin-modal').style.display = 'flex';
+            document.getElementById('admin-pass-input').focus();
+          }
+        });
       }
     }
 
@@ -749,7 +812,7 @@
     }
 
     // 7. رسم الرسائل (مع الأفاتار + النسخ + التنزيل + الروابط)
-     function renderMessage(msg) {
+     function renderMessage(msg, isNewLive = false) {
       const loadingEl = document.getElementById('loading-msg');
       if (loadingEl) loadingEl.remove();
       if (document.getElementById(`msg-${msg.id}`)) return;
@@ -796,6 +859,7 @@
       senderEl.className = 'msg-sender';
       const timeStr = msg.time || (msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
       senderEl.textContent = `${isMine ? 'أنت (' + msg.name + ')' : msg.name} • ${timeStr}`;
+if (msg.user_color) senderEl.style.color = msg.user_color;
 
       const actionsDiv = document.createElement('div');
       actionsDiv.style.display = 'flex';
@@ -867,22 +931,46 @@
       header.appendChild(actionsDiv);
       msgDiv.appendChild(header);
 
-      // الاقتباس
-      if (msg.reply_to) {
-        const quoteDiv = document.createElement('div');
-        quoteDiv.className = 'reply-quote';
-        quoteDiv.textContent = `↩️ ${msg.reply_to.name}: ${msg.reply_to.text}`;
-        msgDiv.appendChild(quoteDiv);
-      }
+     if (msg.reply_to) {
+  const quoteDiv = document.createElement('div');
+  quoteDiv.className = 'reply-quote';
+  quoteDiv.title = 'اضغط للانتقال للرسالة الأصلية';
+  quoteDiv.textContent = `↩️ ${msg.reply_to.name}: ${msg.reply_to.text}`;
+  quoteDiv.onclick = () => {
+    const targetMsg = document.getElementById(`msg-${msg.reply_to.id}`);
+    if (targetMsg) {
+      targetMsg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetMsg.classList.remove('flash-msg');
+      void targetMsg.offsetWidth;
+      targetMsg.classList.add('flash-msg');
+    }
+  };
+  msgDiv.appendChild(quoteDiv);
+}
+
 
       // النص مع الروابط القابلة للضغط
-      if (msg.text) {
-        const textEl = document.createElement('div');
-        textEl.id = `text-${msg.id}`;
-        renderTextWithLinks(textEl, msg.text);
-        msgDiv.appendChild(textEl);
-      }
+if (msg.text) {
+  const textEl = document.createElement('div');
+  textEl.id = `text-${msg.id}`;
+  msgDiv.appendChild(textEl);
 
+  if (isNewLive && msg.user_id === 'ai_bot') {
+    let i = 0;
+    const fullText = msg.text;
+    const typer = setInterval(() => {
+      textEl.textContent += fullText.charAt(i);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      i++;
+      if (i >= fullText.length) {
+        clearInterval(typer);
+        renderTextWithLinks(textEl, fullText);
+      }
+    }, 18);
+  } else {
+    renderTextWithLinks(textEl, msg.text);
+  }
+}
       // عرض المرفقات
       if (msg.file_url) {
         if (msg.file_type && msg.file_type.startsWith('image/')) {
@@ -959,23 +1047,131 @@
         .eq('id', id);
     }
 
-    // 6. تعديل وحذف الرسائل
-    async function editMessage(id) {
-      const textEl = document.getElementById(`text-${id}`);
-      if (!textEl) return;
-      const oldText = textEl.textContent.replace(' ', '');
-      const newText = prompt('عدّل رسالتك:', oldText);
-      if (!newText || newText.trim() === '' || newText.trim() === oldText) return;
+    // 6. تعديل وحذف الرسائل    // دالة مساعدة لفتح النافذة الزجاجية الموحدة
+    function openCustomDialog({ title, message, showInput = false, defaultValue = '', onConfirm }) {
+      const modal = document.getElementById('custom-dialog-modal');
+      const titleEl = document.getElementById('dialog-title');
+      const msgEl = document.getElementById('dialog-message');
+      const inputEl = document.getElementById('dialog-input');
+      const okBtn = document.getElementById('dialog-ok-btn');
 
-      const updatedText = newText.trim() + ' ';
-      const { error } = await _supabase.from('messages').update({ text: updatedText }).eq('id', id);
-      if (error) alert('فشل التعديل: ' + error.message);
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+
+      if (showInput) {
+        inputEl.style.display = 'block';
+        inputEl.value = defaultValue;
+      } else {
+        inputEl.style.display = 'none';
+        inputEl.value = '';
+      }
+
+      modal.style.display = 'flex';
+      if (showInput) inputEl.focus();
+
+      okBtn.onclick = () => {
+        const val = inputEl.value;
+        closeCustomDialog();
+        onConfirm(val);
+      };
     }
 
-    async function deleteMessage(id) {
-      if (!confirm('هل تريد حذف هذه الرسالة؟')) return;
-      const { error } = await _supabase.from('messages').delete().eq('id', id);
-      if (error) alert('فشل الحذف: ' + error.message);
+    function closeCustomDialog() {
+      document.getElementById('custom-dialog-modal').style.display = 'none';
+    }
+
+    // 6. تعديل وحذف الرسائل بالنافذة الزجاجية
+    function editMessage(id) {
+      const textEl = document.getElementById(`text-${id}`);
+      if (!textEl) return;
+      const oldText = textEl.textContent.replace(' (معدّلة)', '').trim();
+
+      openCustomDialog({
+        title: '✏️ تعديل الرسالة',
+        message: 'اكتب النص الجديد للرسالة:',
+        showInput: true,
+        defaultValue: oldText,
+        onConfirm: async (newText) => {
+          if (!newText || newText.trim() === '' || newText.trim() === oldText) return;
+          const updatedText = newText.trim() + ' ';
+          const { error } = await _supabase.from('messages').update({ text: updatedText }).eq('id', id);
+          if (error) alert('فشل التعديل: ' + error.message);
+        }
+      });
+    }
+
+    function deleteMessage(id) {
+      openCustomDialog({
+        title: '🗑️ حذف الرسالة',
+        message: 'هل أنت متأكد من حذف هذه الرسالة نهائياً؟',
+        onConfirm: async () => {
+          const { error } = await _supabase.from('messages').delete().eq('id', id);
+          if (error) alert('فشل الحذف: ' + error.message);
+        }
+      });
+    }
+    // دالة مساعدة لفتح النافذة الزجاجية الموحدة
+    function openCustomDialog({ title, message, showInput = false, defaultValue = '', onConfirm }) {
+      const modal = document.getElementById('custom-dialog-modal');
+      const titleEl = document.getElementById('dialog-title');
+      const msgEl = document.getElementById('dialog-message');
+      const inputEl = document.getElementById('dialog-input');
+      const okBtn = document.getElementById('dialog-ok-btn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+
+      if (showInput) {
+        inputEl.style.display = 'block';
+        inputEl.value = defaultValue;
+      } else {
+        inputEl.style.display = 'none';
+        inputEl.value = '';
+      }
+
+      modal.style.display = 'flex';
+      if (showInput) inputEl.focus();
+
+      okBtn.onclick = () => {
+        const val = inputEl.value;
+        closeCustomDialog();
+        onConfirm(val);
+      };
+    }
+
+    function closeCustomDialog() {
+      document.getElementById('custom-dialog-modal').style.display = 'none';
+    }
+
+    // 6. تعديل وحذف الرسائل بالنافذة الزجاجية
+    function editMessage(id) {
+      const textEl = document.getElementById(`text-${id}`);
+      if (!textEl) return;
+      const oldText = textEl.textContent.replace('', '').trim();
+
+      openCustomDialog({
+        title: '✏️ تعديل الرسالة',
+        message: 'اكتب النص الجديد للرسالة:',
+        showInput: true,
+        defaultValue: oldText,
+        onConfirm: async (newText) => {
+          if (!newText || newText.trim() === '' || newText.trim() === oldText) return;
+          const updatedText = newText.trim() + ' (معدّلة)';
+          const { error } = await _supabase.from('messages').update({ text: updatedText }).eq('id', id);
+          if (error) alert('فشل التعديل: ' + error.message);
+        }
+      });
+    }
+
+    function deleteMessage(id) {
+      openCustomDialog({
+        title: '🗑️ حذف الرسالة',
+        message: 'هل أنت متأكد من حذف هذه الرسالة نهائياً؟',
+        onConfirm: async () => {
+          const { error } = await _supabase.from('messages').delete().eq('id', id);
+          if (error) alert('فشل الحذف: ' + error.message);
+        }
+      });
     }
 
     // 7. جلب الرسائل القديمة وتحديث شريط المثبتة
@@ -997,11 +1193,11 @@
       if (allMessagesCache.length === 0) {
         chatBox.innerHTML = '<div id="loading-msg" style="text-align: center; opacity: 0.7;">لا توجد رسائل بعد. ابدأ المحادثة!</div>';
       } else {
-        allMessagesCache.forEach(renderMessage);
+        allMessagesCache.forEach(msg => renderMessage(msg, false));
       }
     }
 
-    // 8. قناة Realtime (تُحدّث الرسائل وشريط المثبتة لحظياً عند الجميع)
+    // 8. قناة Realtime (تُحدّث الرسائل والألوان وشريط المثبتة لحظياً)
     const chatChannel = _supabase.channel('public-chat-room', {
       config: { presence: { key: myUserId } }
     });
@@ -1010,7 +1206,7 @@
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
         allMessagesCache.push(payload.new);
         updatePinnedBar(allMessagesCache);
-        renderMessage(payload.new);
+        renderMessage(payload.new, true);
         if (payload.new.user_id !== myUserId) {
           playNotificationSound();
           triggerTabNotification();
@@ -1040,10 +1236,14 @@
         const msgEl = document.getElementById(`msg-${payload.old.id}`);
         if (msgEl) msgEl.remove();
       })
-         .on('presence', { event: 'sync' }, () => {
+      .on('presence', { event: 'sync' }, () => {
         const state = chatChannel.presenceState();
         const users = Object.values(state).flat();
         document.getElementById('online-count').textContent = users.length;
+
+        takenColorsSet = new Set(users.map(u => u.color).filter(Boolean));
+        renderColorPalette();
+
         const names = users.map(u => u.name || 'زائر').join(' • ');
         const listEl = document.getElementById('online-users-list');
         if (listEl) listEl.textContent = `👥 المتواجدون حالياً: ${names}`;
@@ -1059,10 +1259,9 @@
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           const currentName = localStorage.getItem('chatUsername') || 'زائر جديد';
-          await chatChannel.track({ name: currentName, online_at: new Date().toISOString() });
+          await chatChannel.track({ name: currentName, color: myUserColor, online_at: new Date().toISOString() });
         }
       });
-
 
     // إرسال إشعار عند الكتابة
     msgInput.addEventListener('input', () => {
@@ -1097,6 +1296,7 @@
           text,
           time,
           user_id: myUserId,
+          user_color: myUserColor,
           reply_to: replyData
         }]);
 
@@ -1105,7 +1305,6 @@
         return;
       }
 
-      // ✅ يقبل @ai أو ai@ في أي مكان بالرسالة، ويعرض أي خطأ بوضوح
       if (text.toLowerCase().includes('@ai') || text.toLowerCase().includes('ai@')) {
         const question = text.replace(/@ai|ai@/gi, '').trim();
         if (question) {
@@ -1128,8 +1327,8 @@
           }
         }
       }
+    }
 
-       }
     // 10. رفع الملفات
 async function handleFileUpload(event) {
       const file = event.target.files[0];
@@ -1187,26 +1386,58 @@ async function handleFileUpload(event) {
       nameInput.readOnly = true; // منع التعديل نهائياً في حقل الكتابة
       nameInput.title = 'الاسم مثبت ولا يمكن تغييره';
     }
+    // 🎨 نظام الألوان الحصرية (لا يمكن لشخصين أخذ نفس اللون)
+    const AVAILABLE_COLORS = ['#38bdf8', '#f472b6', '#4ade80', '#fbbf24', '#a78bfa', '#fb923c', '#2dd4bf', '#f87171', '#e879f9', '#a3e635'];
+    let myUserColor = localStorage.getItem('chatUserColor') || '';
+    let takenColorsSet = new Set();
 
+    function renderColorPalette() {
+      const paletteEl = document.getElementById('color-palette');
+      if (!paletteEl) return;
+      paletteEl.innerHTML = '';
+
+      AVAILABLE_COLORS.forEach(color => {
+        const swatch = document.createElement('div');
+        swatch.className = 'color-swatch';
+        swatch.style.backgroundColor = color;
+
+        const isTaken = takenColorsSet.has(color) && myUserColor !== color;
+        if (isTaken) {
+          swatch.classList.add('taken');
+          swatch.title = 'هذا اللون محجوز لعضو آخر';
+        } else {
+          if (myUserColor === color) swatch.classList.add('selected');
+          swatch.onclick = () => {
+            myUserColor = color;
+            localStorage.setItem('chatUserColor', color);
+            renderColorPalette();
+          };
+        }
+        paletteEl.appendChild(swatch);
+      });
+    }
+    renderColorPalette();
       function saveInitialName(e) {
       e.preventDefault();
       const modalInput = document.getElementById('modal-username');
       const chosenName = modalInput.value.trim();
       if (!chosenName) return;
 
+      if (!myUserColor || takenColorsSet.has(myUserColor)) {
+        const freeColor = AVAILABLE_COLORS.find(c => !takenColorsSet.has(c)) || AVAILABLE_COLORS[0];
+        myUserColor = freeColor;
+        localStorage.setItem('chatUserColor', myUserColor);
+      }
+
       localStorage.setItem('chatUsername', chosenName);
       lockUsername(chosenName);
       document.getElementById('name-modal').style.display = 'none';
 
-      // ✅ تحديث اسم الزائر في قائمة المتصلين الآن فور دخوله
       if (typeof chatChannel !== 'undefined') {
-        chatChannel.track({ name: chosenName, online_at: new Date().toISOString() });
+        chatChannel.track({ name: chosenName, color: myUserColor, online_at: new Date().toISOString() });
       }
-
       msgInput.focus();
     }
-
-
     const savedName = localStorage.getItem('chatUsername');
     if (savedName) {
       lockUsername(savedName);
