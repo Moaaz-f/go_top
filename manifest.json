@@ -1,0 +1,20 @@
+{
+  "name": "Go_Top Chat",
+  "short_name": "Go_Top",
+  "start_url": "/chat.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "Slide1.PNG",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "Slide1.PNG",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
