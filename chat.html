@@ -1694,6 +1694,15 @@ async function handleFileUpload(event) {
         }, 6000);
       }
     }
+    // ضع هذا الجزء قبل </script> في chat.html
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('ringing') === '1') {
+        showIncomingCallScreen('أحد الأعضاء');
+        // تنظيف الرابط بعد فتح الشاشة
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    });
 
 
   </script>
