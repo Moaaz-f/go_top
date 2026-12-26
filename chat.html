@@ -16,6 +16,7 @@
     });
   });
 </script>
+
 <link rel="manifest" href="manifest.json">
   <style>
     :root { --text-color: #ffffff; }
@@ -496,8 +497,64 @@
       0%, 100% { transform: scale(1) rotate(0deg); }
       25% { transform: scale(1.15) rotate(12deg); }
       75% { transform: scale(1.15) rotate(-12deg); }
+    }    /* تنسيقات الاستطلاع والكويز (مثل تيليجرام) */
+    .poll-box {
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 8px;
+      min-width: 240px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .poll-question {
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: #38bdf8;
+    }
+    .poll-option {
+      position: relative;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      transition: transform 0.15s;
+    }
+    .poll-option:hover {
+      transform: scale(1.01);
+      border-color: #38bdf8;
+    }
+    .poll-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      background: rgba(56, 189, 248, 0.35);
+      z-index: 0;
+      transition: width 0.4s ease;
+    }
+    .poll-option.correct-ans {
+      border-color: #22c55e !important;
+      background: rgba(34, 197, 94, 0.25) !important;
+    }
+    .poll-option.wrong-ans {
+      border-color: #ef4444 !important;
+      background: rgba(239, 68, 68, 0.25) !important;
+    }
+    .poll-text, .poll-percent {
+      position: relative;
+      z-index: 1;
     }
   </style>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js
+"></script>
 </head>
 <body>
   <!-- نافذة التأكيد والتعديل الموحدة باسم Go_Top says -->
@@ -595,8 +652,12 @@
       <button type="button" class="tool-btn" onclick="document.getElementById('file-input').click()" title="Attach File/Image">📎</button>
       <button type="button" class="tool-btn" id="mic-btn" onclick="toggleRecording()" title="Voice Message">🎙️</button>
       <textarea id="message-input" class="chat-input" rows="1" placeholder="Write a message..." required maxlength="1000"></textarea>
-
+  <button type="button" onclick="openPollModal()" class="icon-btn" title="إنشاء استطلاع أو كويز">📊</button>
       <button type="submit" class="send-btn" data-en="Send 🚀" data-ar="إرسال 🚀">Send 🚀</button>
+ <div style="display: flex; flex-direction: column; gap: 4px;">
+        <button type="submit" class="send-btn" title="إرسال رسالة عادية">🚀</button>
+        <button type="button" onclick="sendToAI()" class="send-btn" style="background: #8b5cf6; padding: 6px 10px;" title="اسأل الذكاء الاصطناعي مباشرة">🤖</button>
+      </div>
     </form>
   </div>
 
@@ -987,6 +1048,14 @@ if (msg.text) {
     renderTextWithLinks(textEl, msg.text);
   }
 }
+      // عرض الاستطلاع أو الكويز (إن وجد)
+      if (msg.poll_data) {
+        const pollContainer = document.createElement('div');
+        pollContainer.id = `poll-${msg.id}`;
+        renderPollUI(pollContainer, msg.id, msg.poll_data);
+        msgDiv.appendChild(pollContainer);
+      }
+
       // عرض المرفقات
       if (msg.file_url) {
         if (msg.file_type && msg.file_type.startsWith('image/')) {
@@ -1245,6 +1314,7 @@ if (msg.text) {
           btns[1].textContent = `👍 ${payload.new.reactions['👍'] || 0}`;
         }
       })
+       
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, payload => {
         allMessagesCache = allMessagesCache.filter(m => m.id !== payload.old.id);
         updatePinnedBar(allMessagesCache);
@@ -1694,7 +1764,7 @@ async function handleFileUpload(event) {
         }, 6000);
       }
     }
-    // ضع هذا الجزء قبل </script> في chat.html
+ 
     window.addEventListener('DOMContentLoaded', () => {
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('ringing') === '1') {
@@ -1704,7 +1774,187 @@ async function handleFileUpload(event) {
       }
     });
 
+    // 15. دوال الاستطلاع والكويز (مثل تيليجرام)
+    function openPollModal() {
+      document.getElementById('poll-q').value = '';
+      document.querySelectorAll('.poll-opt-input').forEach(i => i.value = '');
+      document.getElementById('poll-is-quiz').checked = false;
+      toggleQuizRadios();
+      document.getElementById('poll-modal').style.display = 'flex';
+    }
 
+    function toggleQuizRadios() {
+      const isQuiz = document.getElementById('poll-is-quiz').checked;
+      document.querySelectorAll('.quiz-radio').forEach((r, idx) => {
+        r.style.display = isQuiz ? 'inline-block' : 'none';
+        if (idx === 0 && isQuiz) r.checked = true;
+      });
+    }
+
+    async function submitNewPoll(e) {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const question = document.getElementById('poll-q').value.trim();
+      const isQuiz = document.getElementById('poll-is-quiz').checked;
+      const optInputs = document.querySelectorAll('.poll-opt-input');
+      
+      const options = [];
+      let correctIndex = -1;
+
+      optInputs.forEach((inp, idx) => {
+        if (inp.value.trim()) {
+          const radio = inp.parentElement.querySelector('.quiz-radio');
+          if (isQuiz && radio && radio.checked) correctIndex = options.length;
+          options.push({ text: inp.value.trim(), votes: [] });
+        }
+      });
+
+      if (options.length < 2) return;
+
+      const pollData = {
+        question,
+        isQuiz,
+        correctIndex,
+        options
+      };
+
+      document.getElementById('poll-modal').style.display = 'none';
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await _supabase.from('messages').insert([{
+        name,
+        text: '',
+        time,
+        user_id: myUserId,
+        user_color: myUserColor,
+        poll_data: pollData
+      }]);
+    }
+
+    function renderPollUI(container, msgId, pollData) {
+      container.innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'poll-box';
+
+      const qDiv = document.createElement('div');
+      qDiv.className = 'poll-question';
+      qDiv.textContent = `${pollData.isQuiz ? '🏆 كويز: ' : '📊 استطلاع: '}${pollData.question}`;
+      box.appendChild(qDiv);
+
+      const totalVotes = pollData.options.reduce((sum, opt) => sum + opt.votes.length, 0);
+      const userVotedIndex = pollData.options.findIndex(opt => opt.votes.includes(myUserId));
+
+      pollData.options.forEach((opt, idx) => {
+        const optDiv = document.createElement('div');
+        optDiv.className = 'poll-option';
+
+        const percent = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
+
+        // تلوين الإجابة في وضع الكويز بعد التصويت
+        if (pollData.isQuiz && userVotedIndex !== -1) {
+          if (idx === pollData.correctIndex) optDiv.classList.add('correct-ans');
+          else if (idx === userVotedIndex) optDiv.classList.add('wrong-ans');
+        }
+
+        const bar = document.createElement('div');
+        bar.className = 'poll-bar';
+        bar.style.width = userVotedIndex !== -1 ? `${percent}%` : '0%';
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'poll-text';
+        const checkMark = opt.votes.includes(myUserId) ? '✅ ' : '';
+        textSpan.textContent = `${checkMark}${opt.text}`;
+
+        const pctSpan = document.createElement('span');
+        pctSpan.className = 'poll-percent';
+        pctSpan.textContent = userVotedIndex !== -1 ? `${percent}%` : '';
+
+        optDiv.appendChild(bar);
+        optDiv.appendChild(textSpan);
+        optDiv.appendChild(pctSpan);
+
+        optDiv.onclick = () => voteInPoll(msgId, idx);
+        box.appendChild(optDiv);
+      });
+
+      const footer = document.createElement('div');
+      footer.style.fontSize = '11px';
+      footer.style.opacity = '0.7';
+      footer.style.marginTop = '4px';
+      footer.textContent = `إجمالي الأصوات: ${totalVotes}`;
+      box.appendChild(footer);
+
+      container.appendChild(box);
+    }
+
+    async function voteInPoll(msgId, optionIndex) {
+      const { data } = await _supabase.from('messages').select('poll_data').eq('id', msgId).single();
+      if (!data || !data.poll_data) return;
+
+      const poll = data.poll_data;
+      const alreadyVoted = poll.options.some(opt => opt.votes.includes(myUserId));
+
+      // في وضع الكويز لا يمكن تغيير الإجابة بعد الاختيار
+      if (poll.isQuiz && alreadyVoted) return;
+
+      // إزالة صوت المستخدم القديم (في الاستطلاع العادي)
+      poll.options.forEach(opt => {
+        opt.votes = opt.votes.filter(id => id !== myUserId);
+      });
+
+      // إضافة الصوت الجديد
+      poll.options[optionIndex].votes.push(myUserId);
+
+      // 🎉 إطلاق قصاصات الاحتفال إذا كان كويز والإجابة صحيحة!
+      if (poll.isQuiz && optionIndex === poll.correctIndex && typeof confetti === 'function') {
+        confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      }
+      // تحديث الواجهة فوراً عند المستخدم
+      const pollContainer = document.getElementById(`poll-${msgId}`);
+      if (pollContainer) renderPollUI(pollContainer, msgId, poll);
+
+      await _supabase.from('messages').update({ poll_data: poll }).eq('id', msgId);
+    }
+
+    // 16. زر إرسال السؤال مباشرة للذكاء الاصطناعي (🤖) دون كتابة @ai
+    async function sendToAI() {
+      const name = nameInput.value.trim();
+      const question = msgInput.value.trim();
+      if (!name || !question) return;
+
+      localStorage.setItem('chatUsername', name);
+      msgInput.value = '';
+      if (emojiPicker) emojiPicker.classList.remove('show');
+
+      const replyData = currentReply;
+      cancelReply();
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      // إرسال سؤال المستخدم للشات
+      await _supabase.from('messages').insert([{
+        name,
+        text: `🤖 سؤال للذكاء الاصطناعي: ${question}`,
+        time,
+        user_id: myUserId,
+        user_color: myUserColor,
+        reply_to: replyData
+      }]);
+
+      // استدعاء البوت مباشرة
+      const indicator = document.getElementById('typing-indicator');
+      if (indicator) indicator.textContent = '🤖 T.V يكتب الآن...';
+
+      const { data, error: funcError } = await _supabase.functions.invoke('ask-ai', {
+        body: { 
+          prompt: question,
+          replyTo: { name: name, text: question }
+        }
+      });
+
+      if (indicator) indicator.textContent = '';
+      if (funcError) alert('خطأ في البوت: ' + funcError.message);
+      else if (data && data.error) alert('خطأ: ' + data.error);
+    }
   </script>
   <div id="image-lightbox" onclick="this.style.display='none'">
     <img id="lightbox-img" src="" alt="معاينة الصورة">
@@ -1721,6 +1971,39 @@ async function handleFileUpload(event) {
         <button type="button" onclick="answerIncomingCall()" style="flex:1; background:#22c55e; color:#fff; border:none; padding:12px; border-radius:12px; font-weight:bold; font-size:15px; cursor:pointer;">📞 رد</button>
         <button type="button" onclick="dismissIncomingCall()" style="flex:1; background:#ef4444; color:#fff; border:none; padding:12px; border-radius:12px; font-weight:bold; font-size:15px; cursor:pointer;">❌ إغلاق</button>
       </div>
+    </div>
+  </div>
+  <!-- نافذة إنشاء استطلاع رأي أو كويز -->
+  <div id="poll-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); backdrop-filter:blur(16px); align-items:center; justify-content:center; z-index:10002; padding:20px;">
+    <div class="name-modal-box" style="max-width: 400px; text-align: right;">
+      <h3 style="margin-top:0; color:#38bdf8; text-align:center;">📊 إنشاء استطلاع أو كويز</h3>
+      <form onsubmit="submitNewPoll(event)" style="display:flex; flex-direction:column; gap:10px;">
+        <input type="text" id="poll-q" class="chat-input" placeholder="اكتب سؤالك هنا..." required>
+        
+        <label style="font-size:13px; display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="poll-is-quiz" onchange="toggleQuizRadios()"> تفعيل وضع الكويز (اختيار إجابة صحيحة) 🏆
+        </label>
+
+        <div id="poll-options-container" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="radio" name="correct_opt" value="0" class="quiz-radio" style="display:none;">
+            <input type="text" class="chat-input poll-opt-input" placeholder="الخيار الأول" required style="flex:1;">
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="radio" name="correct_opt" value="1" class="quiz-radio" style="display:none;">
+            <input type="text" class="chat-input poll-opt-input" placeholder="الخيار الثاني" required style="flex:1;">
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="radio" name="correct_opt" value="2" class="quiz-radio" style="display:none;">
+            <input type="text" class="chat-input poll-opt-input" placeholder="الخيار الثالث (اختياري)" style="flex:1;">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:8px;">
+          <button type="submit" class="send-btn" style="flex:1;">نشر الاستطلاع 🚀</button>
+          <button type="button" onclick="document.getElementById('poll-modal').style.display='none'" class="chat-input" style="flex:1; cursor:pointer;">إلغاء</button>
+        </div>
+      </form>
     </div>
   </div>
 </body>
