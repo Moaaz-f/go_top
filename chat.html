@@ -685,6 +685,23 @@
       }
     }
     updateAdminButtonUI();
+    // التحقق مما إذا كان العضو تم تعيينه كأدمن من قبلك
+    async function checkPromotedAdmin() {
+      if (isAdmin) return;
+      const { data } = await _supabase
+        .from('chat_admins')
+        .select('user_id')
+        .eq('user_id', myUserId)
+        .maybeSingle();
+
+      if (data) {
+        isAdmin = true;
+        localStorage.setItem('chatIsAdmin', 'true');
+        updateAdminButtonUI();
+        loadMessages(); // إظهار أزرار التثبيت والحذف للمشرف فوراً
+      }
+    }
+    checkPromotedAdmin();
 
       function toggleAdminMode() {
       if (isAdmin) {
@@ -1327,9 +1344,27 @@ if (msg.text) {
         renderColorPalette();
 
         const names = users.map(u => u.name || 'زائر').join(' • ');
-        const listEl = document.getElementById('online-users-list');
-        if (listEl) listEl.textContent = `👥 : ${names}`;
-      })
+              const listEl = document.getElementById('online-users-list');
+        if (listEl) {
+          listEl.innerHTML = '👥 المتواجدون: ';
+          users.forEach(u => {
+            const span = document.createElement('span');
+            span.style.marginInlineEnd = '10px';
+            span.textContent = u.name || 'زائر';
+
+            // يظهر زر الترقية لك أنت فقط (الأدمن)
+            if (isAdmin && u.userId && u.userId !== myUserId) {
+              const promoBtn = document.createElement('button');
+              promoBtn.textContent = '⭐';
+              promoBtn.title = `ترقية ${u.name} لأدمن أو سحب الصلاحية`;
+              promoBtn.style.cssText = 'background:none; border:none; cursor:pointer; font-size:12px;';
+              promoBtn.onclick = () => toggleUserAdmin(u.userId, u.name);
+              span.appendChild(promoBtn);
+            }
+            listEl.appendChild(span);
+          });
+        }
+       })
       .on('broadcast', { event: 'typing' }, payload => {
         if (payload.payload.userId !== myUserId) {
           const indicator = document.getElementById('typing-indicator');
@@ -1818,13 +1853,24 @@ async function handleFileUpload(event) {
     });
 
     // 15. دوال الاستطلاع والكويز (مثل تيليجرام)
-    function openPollModal() {
+      function openPollModal() {
       document.getElementById('poll-q').value = '';
       document.querySelectorAll('.poll-opt-input').forEach(i => i.value = '');
       document.getElementById('poll-is-quiz').checked = false;
       toggleQuizRadios();
-      document.getElementById('poll-modal').style.display = 'flex';
+
+      const modal = document.getElementById('poll-modal');
+      if (modal) {
+        document.body.appendChild(modal); // يضعها خارج أي حاوية
+        modal.style.top = '0px';
+        modal.style.left = '0px';
+        modal.style.width = '100vw';
+        modal.style.height = '100vh';
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden'; // يمنع تمرير الصفحة بالخلفية
+      }
     }
+
 
     function toggleQuizRadios() {
       const isQuiz = document.getElementById('poll-is-quiz').checked;
@@ -1998,6 +2044,17 @@ async function handleFileUpload(event) {
       if (funcError) alert('خطأ في البوت: ' + funcError.message);
       else if (data && data.error) alert('خطأ: ' + data.error);
     }
+    async function toggleUserAdmin(targetUserId, targetName) {
+      const { data } = await _supabase.from('chat_admins').select('user_id').eq('user_id', targetUserId).maybeSingle();
+      if (data) {
+        await _supabase.from('chat_admins').delete().eq('user_id', targetUserId);
+        alert(`تم سحب صلاحية الأدمن من ${targetName}`);
+      } else {
+        await _supabase.from('chat_admins').insert([{ user_id: targetUserId, promoted_by: nameInput.value }]);
+        alert(`👑 تم تعيين ${targetName} كأدمن بنجاح!`);
+      }
+    }
+
   </script>
   <div id="image-lightbox" onclick="this.style.display='none'">
     <img id="lightbox-img" src="" alt="معاينة الصورة">
