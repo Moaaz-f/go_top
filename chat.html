@@ -650,15 +650,12 @@
       <button type="button" class="tool-btn" onclick="toggleEmoji()" title="Emoji">😀</button>
       <input type="file" id="file-input" style="display: none;" onchange="handleFileUpload(event)">
       <button type="button" class="tool-btn" onclick="document.getElementById('file-input').click()" title="Attach File/Image">📎</button>
+ <button type="button" onclick="openPollModal()" class="tool-btn" title="إنشاء استطلاع أو كويز">📊</button>
       <button type="button" class="tool-btn" id="mic-btn" onclick="toggleRecording()" title="Voice Message">🎙️</button>
       <textarea id="message-input" class="chat-input" rows="1" placeholder="Write a message..." required maxlength="1000"></textarea>
-  <button type="button" onclick="openPollModal()" class="icon-btn" title="إنشاء استطلاع أو كويز">📊</button>
-       <div style="display: flex; flex-direction: column; gap: 4px;">
-        <button type="submit" class="send-btn" title="إرسال رسالة عادية">🚀</button>
-        <button type="button" onclick="sendToAI()" class="send-btn" style="background: #8b5cf6; padding: 6px 10px;" title="اسأل الذكاء الاصطناعي مباشرة">🤖</button>
-      </div>
-    </form>
-  </div>
+       <button type="submit" class="send-btn">Send 🚀</button>
+</form>
+
 
   <script>
      const supabaseUrl = 'https://' + 'oaafbxgktypyiucluwsg.supabase.co';
@@ -1364,8 +1361,44 @@ if (msg.text) {
     });
 
     // 9. إرسال رسالة جديدة
-    async function sendMessage(e) {
+       // فتح شاشة الاختيار عند الضغط على Send 🚀 أو Enter
+           function sendMessage(e) {
       if (e) e.preventDefault();
+      const name = nameInput.value.trim();
+      const text = msgInput.value.trim();
+      if (!name || !text) {
+        msgInput.reportValidity();
+        return;
+      }
+
+      const modal = document.getElementById('send-choice-modal');
+      if (modal) {
+        document.body.appendChild(modal); // يضعها خارج أي حاوية
+        modal.style.top = '0px'; // يثبتها من أعلى الشاشة تماماً
+        modal.style.left = '0px';
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+      }
+    }
+
+      const modal = document.getElementById('send-choice-modal');
+      if (modal) {
+        modal.style.top = window.scrollY + 'px'; // ✅ يثبّت الخلفية الغامقة والنافذة في منتصف شاشتك الحالية أينما كنت
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden'; // يمنع تحريك الصفحة أثناء ظهور النافذة
+      }
+    
+
+    function closeSendChoiceModal() {
+      const modal = document.getElementById('send-choice-modal');
+      if (modal) modal.style.display = 'none';
+      document.body.style.overflow = ''; // يعيد التمرير الطبيعي للصفحة بعد الإغلاق
+    }
+
+
+    // الخيار الأول: Original Send (إرسال رسالة عادية في الشات)
+    async function confirmOriginalSend() {
+      closeSendChoiceModal();
       const name = nameInput.value.trim();
       const text = msgInput.value.trim();
       if (!name || !text) return;
@@ -1376,7 +1409,6 @@ if (msg.text) {
 
       const replyData = currentReply;
       cancelReply();
-
       const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       const { error } = await _supabase
@@ -1390,35 +1422,47 @@ if (msg.text) {
           reply_to: replyData
         }]);
 
-      if (error) {
-        alert('فشل الإرسال: ' + error.message);
-        return;
-      }
-
-      if (text.toLowerCase().includes('@ai') || text.toLowerCase().includes('ai@')) {
-        const question = text.replace(/@ai|ai@/gi, '').trim();
-        if (question) {
-          const indicator = document.getElementById('typing-indicator');
-          if (indicator) indicator.textContent = '🤖 T.V يكتب الآن...';
-
-          const { data, error: funcError } = await _supabase.functions.invoke('ask-ai', {
-            body: { 
-              prompt: question,
-              replyTo: { name: name, text: question }
-            }
-          });
-
-          if (indicator) indicator.textContent = '';
-
-          if (funcError) {
-            alert('خطأ في استدعاء البوت: ' + funcError.message);
-          } else if (data && data.error) {
-            alert('خطأ من السيرفر: ' + data.error);
-          }
-        }
-      }
+      if (error) alert('فشل الإرسال: ' + error.message);
     }
 
+    // الخيار الثاني: Send for T.V (إرسال السؤال مباشرة للذكاء الاصطناعي)
+    async function confirmSendForTV() {
+      closeSendChoiceModal();
+      const name = nameInput.value.trim();
+      const question = msgInput.value.trim();
+      if (!name || !question) return;
+
+      localStorage.setItem('chatUsername', name);
+      msgInput.value = '';
+      if (emojiPicker) emojiPicker.classList.remove('show');
+
+      const replyData = currentReply;
+      cancelReply();
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await _supabase.from('messages').insert([{
+        name,
+        text: ` ${question}`,
+        time,
+        user_id: myUserId,
+        user_color: myUserColor,
+        reply_to: replyData
+      }]);
+
+      const indicator = document.getElementById('typing-indicator');
+      if (indicator) indicator.textContent = '🤖 T.V يكتب الآن...';
+
+      const { data, error: funcError } = await _supabase.functions.invoke('ask-ai', {
+        body: { 
+          prompt: question,
+          replyTo: { name: name, text: question }
+        }
+      });
+
+      if (indicator) indicator.textContent = '';
+      if (funcError) alert('خطأ في البوت: ' + funcError.message);
+      else if (data && data.error) alert('خطأ: ' + data.error);
+    }
     // 10. رفع الملفات
 async function handleFileUpload(event) {
       const file = event.target.files[0];
@@ -2003,6 +2047,19 @@ async function handleFileUpload(event) {
           <button type="button" onclick="document.getElementById('poll-modal').style.display='none'" class="chat-input" style="flex:1; cursor:pointer;">إلغاء</button>
         </div>
       </form>
+    </div>
+  </div>
+   <!-- نافذة اختيار طريقة الإرسال (Original Send / Send for T.V) -->
+  <div id="send-choice-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15,23,42,0.88); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); align-items:center; justify-content:center; z-index:99999; padding:20px;">
+    <div class="name-modal-box">
+      <div style="font-size:13px; color:#38bdf8; font-weight:bold; margin-bottom:8px;">Go_Top says</div>
+      <h3 style="margin-top:0; font-size:18px;">🚀 اختر طريقة الإرسال</h3>
+      <p style="opacity:0.85; font-size:13px; margin-bottom:18px;">هل تريد إرسالها كرسالة عادية للجميع أم سؤال للذكاء الاصطناعي T.V؟</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button type="button" onclick="confirmOriginalSend()" class="send-btn" style="width:100%; padding:12px;">💬 Original Send</button>
+        <button type="button" onclick="confirmSendForTV()" class="send-btn" style="width:100%; padding:12px; background:#8b5cf6; color:#ffffff !important;">🤖 Send for T.V</button>
+        <button type="button" onclick="closeSendChoiceModal()" class="chat-input" style="width:100%; cursor:pointer; margin-top:4px;">إلغاء (Cancel)</button>
+      </div>
     </div>
   </div>
 </body>
