@@ -602,6 +602,10 @@
   <nav class="navbar">
     <a href="index.html" class="nav-btn" data-en="⬅ Back to Home" data-ar="⬅ العودة للرئيسية">⬅ Back to Home</a>
     <div style="display: flex; gap: 10px;">
+<a href="https://github.com/Moaaz-f/go_top-for-android-/raw/main/Go_top.apk
+" download="Go_Top.apk" style="display:inline-flex; align-items:center; gap:8px; background:linear-gradient(135deg, #22c55e, #16a34a); color:#ffffff; padding:12px 24px; border-radius:12px; text-decoration:none; font-weight:bold; font-size:16px; box-shadow:0 4px 15px rgba(34, 197, 94, 0.4); margin-top:12px; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+  📱 حمّل تطبيق Go_Top للأندرويد (.apk)
+</a>
       <button class="nav-btn" id="lang-btn" onclick="toggleLanguage()">🌐 عربي</button>
       <button class="nav-btn" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
     </div>
@@ -673,7 +677,7 @@
       localStorage.setItem('chatUserId', myUserId);
     }
     // 🔐 إعدادات الأدمن والتثبيت (حد أقصى 5 رسائل)
-    const ADMIN_PASSWORD = '67SIXSEVEN!!'; // غيرها لكلمة سرك
+    const ADMIN_PASSWORD = '67SIXSEVEN!!';
     let isAdmin = localStorage.getItem('chatIsAdmin') === 'true';
     let allMessagesCache = [];
 
@@ -685,25 +689,57 @@
       }
     }
     updateAdminButtonUI();
-    // التحقق مما إذا كان العضو تم تعيينه كأدمن من قبلك
-    async function checkPromotedAdmin() {
-      if (isAdmin) return;
-      const { data } = await _supabase
-        .from('chat_admins')
-        .select('user_id')
-        .eq('user_id', myUserId)
-        .maybeSingle();
 
-      if (data) {
-        isAdmin = true;
-        localStorage.setItem('chatIsAdmin', 'true');
-        updateAdminButtonUI();
-        loadMessages(); // إظهار أزرار التثبيت والحذف للمشرف فوراً
+    // التحقق الآمن من المشرفين المرقّين (بدون إيقاف الصفحة لو الجدول غير موجود)
+    async function checkPromotedAdmin() {
+      try {
+        const { data, error } = await _supabase
+          .from('chat_admins')
+          .select('user_id')
+          .eq('user_id', myUserId)
+          .maybeSingle();
+
+        if (error) return;
+
+        if (data && !isAdmin) {
+          isAdmin = true;
+          localStorage.setItem('chatIsAdmin', 'true');
+          updateAdminButtonUI();
+          if (typeof loadMessages === 'function') loadMessages();
+        } else if (!data && isAdmin && localStorage.getItem('isSuperAdmin') !== 'true') {
+          // سحب الصلاحية تلقائياً إذا ألغيت ترقيته
+          isAdmin = false;
+          localStorage.removeItem('chatIsAdmin');
+          updateAdminButtonUI();
+          if (typeof loadMessages === 'function') loadMessages();
+        }
+      } catch (err) {
+        console.log('Admin check skipped');
       }
     }
-    checkPromotedAdmin();
+    setTimeout(checkPromotedAdmin, 1000);
 
-      function toggleAdminMode() {
+    function openAdminModal() {
+      const modal = document.getElementById('admin-modal');
+      if (modal) {
+        document.body.appendChild(modal);
+        modal.style.top = '0px';
+        modal.style.left = '0px';
+        modal.style.display = 'flex';
+        const passInput = document.getElementById('admin-pass-input');
+        if (passInput) {
+          passInput.value = '';
+          passInput.focus();
+        }
+      }
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById('admin-modal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function toggleAdminMode() {
       if (isAdmin) {
         openCustomDialog({
           title: '👑 وضع الأدمن',
@@ -711,14 +747,12 @@
           onConfirm: () => {
             isAdmin = false;
             localStorage.removeItem('chatIsAdmin');
+            localStorage.removeItem('isSuperAdmin');
             location.reload();
           }
         });
       } else {
-        document.getElementById('admin-modal').style.display = 'flex';
-        const passInput = document.getElementById('admin-pass-input');
-        passInput.value = '';
-        passInput.focus();
+        openAdminModal();
       }
     }
 
@@ -728,6 +762,7 @@
       if (pass === ADMIN_PASSWORD) {
         isAdmin = true;
         localStorage.setItem('chatIsAdmin', 'true');
+        localStorage.setItem('isSuperAdmin', 'true'); // يميّزك كأدمن أساسي بكلمة السر
         closeAdminModal();
         location.reload();
       } else {
@@ -735,10 +770,7 @@
         openCustomDialog({
           title: '❌ خطأ في الدخول',
           message: 'كلمة السر غير صحيحة!',
-          onConfirm: () => {
-            document.getElementById('admin-modal').style.display = 'flex';
-            document.getElementById('admin-pass-input').focus();
-          }
+          onConfirm: () => openAdminModal()
         });
       }
     }
@@ -1951,7 +1983,7 @@ async function handleFileUpload(event) {
 
         const textSpan = document.createElement('span');
         textSpan.className = 'poll-text';
-        const checkMark = opt.votes.includes(myUserId) ? '✅ ' : '';
+        const checkMark = opt.votes.includes(myUserId) ? ' ' : '';
         textSpan.textContent = `${checkMark}${opt.text}`;
 
         const pctSpan = document.createElement('span');
