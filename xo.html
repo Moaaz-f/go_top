@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go_Top - لعبة XO</title>
+  <link rel="icon" type="image/png" href="Slide1.PNG">
+  <style>
+    :root { --text-color: #ffffff; }
+    body.dark-mode { --text-color: #3e2723; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background-image: url('bridge.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      transition: 0.3s;
+    }
+    body.dark-mode { background-image: url('dark-image.jpg'); }
+    body.dark-mode * { color: var(--text-color) !important; }
+
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .card {
+      max-width: 450px;
+      margin: auto;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 22px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    select {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(0, 0, 0, 0.3);
+      color: inherit;
+      font-size: 15px;
+      font-weight: bold;
+      outline: none;
+    }
+    option { background: #1e293b; color: #ffffff !important; }
+
+    .scoreboard {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 14px;
+      padding: 10px;
+      margin: 12px 0;
+      font-weight: bold;
+    }
+
+    .xo-board {
+      display: grid;
+      grid-template-columns: repeat(3, 90px);
+      gap: 10px;
+      justify-content: center;
+      margin: 18px auto;
+    }
+    .xo-cell {
+      width: 90px;
+      height: 90px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+      font-size: 40px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s, background 0.2s;
+    }
+    .xo-cell:hover { background: rgba(56, 189, 248, 0.22); transform: scale(1.03); }
+
+    .action-btn {
+      width: 100%;
+      padding: 12px;
+      margin-top: 8px;
+      border-radius: 12px;
+      border: none;
+      background: #38bdf8;
+      color: #0f172a !important;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="javascript:history.back()" class="nav-btn">⬅ رجوع</a>
+    <h2 style="margin:0; font-size:18px;">❌⭕ لعبة XO</h2>
+    <button class="nav-btn" onclick="document.body.classList.toggle('dark-mode')">🌙 المظهر</button>
+  </nav>
+
+  <div class="card">
+    <select id="xo-mode" onchange="resetAllScores()">
+      <option value="ai">🤖 اللعب ضد الذكاء الاصطناعي (AI)</option>
+      <option value="pvp">👥 لاعبين (أنت وصديقك)</option>
+    </select>
+
+    <div class="scoreboard">
+      <div style="color:#38bdf8;">X: <span id="score-x">0</span></div>
+      <div style="opacity:0.8;">تعادل: <span id="score-draw">0</span></div>
+      <div style="color:#f472b6;">O: <span id="score-o">0</span></div>
+    </div>
+
+    <div id="xo-status" style="font-size:18px; font-weight:bold; margin:8px 0; color:#fbbf24;">دور اللاعب: X</div>
+
+    <div class="xo-board" id="xo-board"></div>
+
+    <button class="action-btn" onclick="resetBoard()">🔄 جولة جديدة</button>
+  </div>
+
+  <script>
+    let board = ['', '', '', '', '', '', '', '', ''];
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let scores = { X: 0, O: 0, draw: 0 };
+    const winCombos = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+    function renderBoard() {
+      const boardEl = document.getElementById('xo-board');
+      boardEl.innerHTML = '';
+      board.forEach((cell, i) => {
+        const div = document.createElement('div');
+        div.className = 'xo-cell';
+        div.textContent = cell;
+        div.style.color = cell === 'X' ? '#38bdf8' : '#f472b6';
+        div.onclick = () => handleCellClick(i);
+        boardEl.appendChild(div);
+      });
+    }
+
+    function handleCellClick(idx) {
+      if (!gameActive || board[idx] !== '') return;
+      board[idx] = currentPlayer;
+      renderBoard();
+      if (checkGameStatus(currentPlayer)) return;
+
+      const mode = document.getElementById('xo-mode').value;
+      if (mode === 'ai' && currentPlayer === 'X') {
+        currentPlayer = 'O';
+        document.getElementById('xo-status').textContent = '🤖 الذكاء الاصطناعي يفكر...';
+        setTimeout(aiMove, 350);
+      } else {
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        document.getElementById('xo-status').textContent = `دور اللاعب: ${currentPlayer}`;
+      }
+    }
+
+    function aiMove() {
+      if (!gameActive) return;
+      let move = findBestMove('O') ?? findBestMove('X') ?? (board[4] === '' ? 4 : null);
+      if (move === null) {
+        const empty = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+        move = empty[Math.floor(Math.random() * empty.length)];
+      }
+      if (move !== undefined) {
+        board[move] = 'O';
+        renderBoard();
+        if (!checkGameStatus('O')) {
+          currentPlayer = 'X';
+          document.getElementById('xo-status').textContent = 'دورك الآن: X';
+        }
+      }
+    }
+
+    function findBestMove(player) {
+      for (let combo of winCombos) {
+        const [a, b, c] = combo;
+        const vals = [board[a], board[b], board[c]];
+        if (vals.filter(v => v === player).length === 2 && vals.includes('')) {
+          return combo[vals.indexOf('')];
+        }
+      }
+      return null;
+    }
+
+    function checkGameStatus(player) {
+      for (let combo of winCombos) {
+        if (combo.every(i => board[i] === player)) {
+          document.getElementById('xo-status').textContent = `🎉 الفائز هو: ${player}!`;
+          scores[player]++;
+          updateScoreUI();
+          gameActive = false;
+          return true;
+        }
+      }
+      if (!board.includes('')) {
+        document.getElementById('xo-status').textContent = '🤝 تعادل!';
+        scores.draw++;
+        updateScoreUI();
+        gameActive = false;
+        return true;
+      }
+      return false;
+    }
+
+    function updateScoreUI() {
+      document.getElementById('score-x').textContent = scores.X;
+      document.getElementById('score-o').textContent = scores.O;
+      document.getElementById('score-draw').textContent = scores.draw;
+    }
+
+    function resetBoard() {
+      board = ['', '', '', '', '', '', '', '', ''];
+      currentPlayer = 'X';
+      gameActive = true;
+      document.getElementById('xo-status').textContent = 'دور اللاعب: X';
+      renderBoard();
+    }
+
+    function resetAllScores() {
+      scores = { X: 0, O: 0, draw: 0 };
+      updateScoreUI();
+      resetBoard();
+    }
+
+    renderBoard();
+  </script>
+</body>
+</html>

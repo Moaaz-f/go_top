@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go_Top - التاريخ الهجري والميلادي</title>
+  <link rel="icon" type="image/png" href="your website.png">
+  <style>
+    :root { --text-color: #ffffff; }
+    body.dark-mode { --text-color: #3e2723; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background-image: url('bridge.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      transition: 0.3s;
+    }
+    body.dark-mode { background-image: url('dark-image.jpg'); }
+    body.dark-mode * { color: var(--text-color) !important; }
+
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 22px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    .card h3 {
+      margin-top: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      padding-bottom: 10px;
+    }
+
+    .today-box {
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 16px;
+      padding: 15px;
+      margin-top: 10px;
+    }
+    .hijri-text { font-size: 21px; font-weight: 800; color: #38bdf8; margin-bottom: 6px; }
+    .greg-text { font-size: 16px; opacity: 0.9; }
+
+    input[type="date"] {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(0, 0, 0, 0.3);
+      color: inherit;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .result-box {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(74, 222, 128, 0.5);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 10px;
+      font-size: 17px;
+      font-weight: bold;
+      line-height: 1.7;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="javascript:history.back()" class="nav-btn">⬅ رجوع</a>
+    <h2 style="margin:0; font-size:18px;">📅 التاريخ الهجري والميلادي</h2>
+    <button class="nav-btn" onclick="document.body.classList.toggle('dark-mode')">🌙 المظهر</button>
+  </nav>
+
+  <div class="container">
+
+    <!-- بطاقة تاريخ اليوم -->
+    <div class="card">
+      <h3>📆 تاريخ اليوم</h3>
+      <div class="today-box">
+        <div class="hijri-text" id="today-hijri">جاري التحميل...</div>
+        <div class="greg-text" id="today-greg"></div>
+      </div>
+    </div>
+
+    <!-- بطاقة تحويل التاريخ وحساب العمر -->
+    <div class="card">
+      <h3>🔄 تحويل تاريخ ميلادي ➔ هجري وحساب العمر</h3>
+      <div style="font-size:13px; opacity:0.85;">اختر أي تاريخ (مثل تاريخ ميلادك أو مناسبة):</div>
+      <input type="date" id="pick-date" onchange="convertDateAndAge()">
+      <div class="result-box" id="convert-result" style="display:none;"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const hijriFormatter = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    const gregFormatter = new Intl.DateTimeFormat('ar-EG', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    // عرض تاريخ اليوم تلقائياً
+    const now = new Date();
+    document.getElementById('today-hijri').textContent = hijriFormatter.format(now);
+    document.getElementById('today-greg').textContent = gregFormatter.format(now);
+
+    function convertDateAndAge() {
+      const inputVal = document.getElementById('pick-date').value;
+      const resBox = document.getElementById('convert-result');
+      if (!inputVal) return;
+
+      const selectedDate = new Date(inputVal + 'T12:00:00');
+      const hijriStr = hijriFormatter.format(selectedDate);
+
+      let outputHtml = `🌙 <strong>التاريخ الهجري:</strong><br>${hijriStr}`;
+
+      // إذا كان التاريخ في الماضي، نحسب العمر بدقة
+      const today = new Date();
+      if (selectedDate < today) {
+        let years = today.getFullYear() - selectedDate.getFullYear();
+        let months = today.getMonth() - selectedDate.getMonth();
+        let days = today.getDate() - selectedDate.getDate();
+
+        if (days < 0) {
+          months--;
+          const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+          days += prevMonth.getDate();
+        }
+        if (months < 0) {
+          years--;
+          months += 12;
+        }
+
+        // حساب الأيام المتبقية لعيد الميلاد القادم
+        let nextBday = new Date(today.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+        if (nextBday < today) nextBday.setFullYear(today.getFullYear() + 1);
+        const daysLeft = Math.ceil((nextBday - today) / (1000 * 60 * 60 * 24));
+
+        outputHtml += `<hr style="border-color:rgba(255,255,255,0.15); margin:10px 0;">
+          🎂 <strong>العمر:</strong> ${years} سنة و ${months} شهر و ${days} يوم<br>
+          ⏳ <strong>متبقي لعيد الميلاد:</strong> ${daysLeft} يوم`;
+      }
+
+      resBox.innerHTML = outputHtml;
+      resBox.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

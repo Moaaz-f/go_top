@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go_Top - الطقس المباشر</title>
+  <link rel="icon" type="image/png" href="your website.png">
+  <style>
+    :root { --text-color: #ffffff; }
+    body.dark-mode { --text-color: #3e2723; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background-image: url('bridge.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      transition: 0.3s;
+    }
+    body.dark-mode { background-image: url('dark-image.jpg'); }
+    body.dark-mode * { color: var(--text-color) !important; }
+
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .card {
+      max-width: 480px;
+      margin: auto;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 22px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(0, 0, 0, 0.28);
+      color: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+    .btn {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      background: #38bdf8;
+      color: #0f172a !important;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .weather-box {
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 18px;
+      padding: 20px;
+      margin-top: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .temp-big {
+      font-size: 52px;
+      font-weight: 900;
+      color: #38bdf8;
+      margin: 8px 0;
+    }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 15px;
+    }
+    .detail-item {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 10px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="javascript:history.back()" class="nav-btn">⬅ رجوع</a>
+    <h2 style="margin:0; font-size:18px;">🌤️ الطقس المباشر</h2>
+    <button class="nav-btn" onclick="document.body.classList.toggle('dark-mode')">🌙 المظهر</button>
+  </nav>
+
+  <div class="card">
+    <div class="search-row">
+      <input type="text" id="city-input" placeholder="اكتب اسم المدينة (مثلاً: الإسكندرية، القاهرة، الرياض)..." onkeydown="if(event.key==='Enter') searchCityWeather()">
+      <button class="btn" onclick="searchCityWeather()">🔍 بحث</button>
+    </div>
+
+    <button class="btn" style="width:100%; background:#22c55e; color:#ffffff !important;" onclick="getLocationWeather()">📍 طقس موقعي الحالي تلقائياً</button>
+
+    <div class="weather-box" id="weather-box">
+      <div id="city-name" style="font-size:20px; font-weight:bold;">جاري تحميل طقس الإسكندرية...</div>
+      <div id="weather-icon" style="font-size:45px; margin-top:10px;">⏳</div>
+      <div class="temp-big" id="temp-val">--°C</div>
+      <div id="weather-desc" style="font-size:16px; opacity:0.9;">يرجى الانتظار...</div>
+
+      <div class="details-grid">
+        <div class="detail-item">💨 الرياح: <strong id="wind-val">--</strong> كم/س</div>
+        <div class="detail-item">💧 الرطوبة: <strong id="humidity-val">--</strong>%</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function getWeatherInfo(code) {
+      if (code === 0) return { icon: '☀️', desc: 'سماء صافية ومشمسة' };
+      if (code <= 3) return { icon: '⛅', desc: 'غائم جزئياً' };
+      if (code <= 48) return { icon: '🌫️', desc: 'ضباب أو شبورة' };
+      if (code <= 67) return { icon: '🌧️', desc: 'أمطار خفيفة إلى متوسطة' };
+      if (code <= 77) return { icon: '❄️', desc: 'تساقط ثلوج' };
+      if (code <= 82) return { icon: '🌦️', desc: 'زخات مطر' };
+      return { icon: '⛈️', desc: 'عواصف رعدية' };
+    }
+
+    async function fetchWeather(lat, lon, displayName) {
+      try {
+        const url = `https://open-meteo.com{lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const curr = data.current;
+        const info = getWeatherInfo(curr.weather_code);
+
+        document.getElementById('city-name').textContent = displayName;
+        document.getElementById('weather-icon').textContent = info.icon;
+        document.getElementById('temp-val').textContent = `${Math.round(curr.temperature_2m)}°C`;
+        document.getElementById('weather-desc').textContent = info.desc;
+        document.getElementById('wind-val').textContent = curr.wind_speed_10m;
+        document.getElementById('humidity-val').textContent = curr.relative_humidity_2m;
+      } catch (e) {
+        document.getElementById('city-name').textContent = '⚠️ تعذر جلب بيانات الطقس، تأكد من الإنترنت';
+      }
+    }
+
+    async function searchCityWeather() {
+      const city = document.getElementById('city-input').value.trim();
+      if (!city) return;
+      document.getElementById('city-name').textContent = '⏳ جاري البحث...';
+
+      try {
+        const geoUrl = `https://open-meteo.com{encodeURIComponent(city)}&count=1&language=ar`;
+        const res = await fetch(geoUrl);
+        const data = await res.json();
+
+        if (!data.results || data.results.length === 0) {
+          document.getElementById('city-name').textContent = '❌ لم يتم العثور على المدينة، جرّب كتابتها بالإنجليزية أو اسم أقرب مدينة';
+          return;
+        }
+
+        const place = data.results[0];
+        const fullName = `${place.name}${place.country ? ' - ' + place.country : ''}`;
+        fetchWeather(place.latitude, place.longitude, fullName);
+      } catch (e) {
+        document.getElementById('city-name').textContent = '⚠️ حدث خطأ أثناء البحث';
+      }
+    }
+
+    function getLocationWeather() {
+      if (!navigator.geolocation) {
+        alert('المتصفح أو الجهاز لا يدعم تحديد الموقع تلقائياً');
+        return;
+      }
+      document.getElementById('city-name').textContent = '📍 جاري تحديد موقعك...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude, '📍 موقعك الحالي'),
+        () => { document.getElementById('city-name').textContent = '⚠️ يرجى السماح بصلاحية الموقع (GPS) أو البحث باسم المدينة'; }
+      );
+    }
+
+    // تحميل طقس الإسكندرية كوضع افتراضي عند فتح الصفحة
+    fetchWeather(31.2001, 29.9187, 'الإسكندرية - مصر');
+  </script>
+</body>
+</html>

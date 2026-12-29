@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go_Top - آلة حاسبة علمية Casio</title>
+  <link rel="icon" type="image/png" href="your website.png">
+  <style>
+    :root { --text-color: #ffffff; }
+    body.dark-mode { --text-color: #3e2723; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background-image: url('bridge.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: var(--text-color);
+      margin: 0;
+      padding: 15px;
+      min-height: 100vh;
+      transition: 0.3s;
+    }
+    body.dark-mode { background-image: url('dark-image.jpg'); }
+
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      margin-bottom: 15px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+    }
+    body.dark-mode .navbar * { color: #3e2723 !important; }
+    .nav-btn {
+      padding: 7px 13px;
+      border-radius: 10px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .casio-body {
+      max-width: 390px;
+      margin: auto;
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.92));
+      backdrop-filter: blur(18px);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 26px;
+      padding: 20px 16px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+      direction: ltr;
+    }
+
+    .casio-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 0 4px;
+    }
+    .brand-name { font-weight: 900; font-size: 16px; letter-spacing: 1.5px; color: #f8fafc; }
+    .model-name { font-size: 11px; color: #38bdf8; font-style: italic; font-weight: bold; }
+    .solar-panel {
+      width: 65px;
+      height: 18px;
+      background: linear-gradient(90deg, #3f2e21 25%, #523b2a 25%, #523b2a 50%, #3f2e21 50%, #3f2e21 75%, #523b2a 75%);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 4px;
+    }
+
+    .lcd-screen {
+      background: #c5d1c3;
+      color: #0f172a;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.35);
+      border: 3px solid #475569;
+      min-height: 88px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .lcd-indicators {
+      display: flex;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: bold;
+      color: #1e293b;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      padding-bottom: 3px;
+    }
+    .ind-badge { background: #1e293b; color: #c5d1c3; padding: 1px 5px; border-radius: 3px; }
+    #expr-display {
+      font-size: 16px;
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      text-align: left;
+      overflow-x: auto;
+      white-space: nowrap;
+      color: #1e293b;
+      min-height: 22px;
+    }
+    #res-display {
+      font-size: 26px;
+      font-family: 'Courier New', monospace;
+      font-weight: 900;
+      text-align: right;
+      overflow-x: auto;
+      white-space: nowrap;
+      color: #020617;
+    }
+
+    .sci-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+    .sci-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px;
+      padding: 8px 2px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #090d16;
+      transition: 0.1s;
+    }
+    .sci-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #090d16; }
+
+    .main-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    .num-btn {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 4px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #94a3b8;
+      transition: 0.1s;
+    }
+    .num-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #94a3b8; }
+
+    .op-btn { background: #cbd5e1; color: #0f172a; font-size: 18px; }
+    .del-btn { background: #f97316; color: #ffffff; font-size: 14px; box-shadow: 0 3px 0 #c2410c; }
+    .ac-btn { background: #ef4444; color: #ffffff; font-size: 14px; box-shadow: 0 3px 0 #b91c1c; }
+    .eq-btn { background: #38bdf8; color: #0f172a; font-size: 20px; box-shadow: 0 3px 0 #0284c7; }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="javascript:history.back()" class="nav-btn">⬅ رجوع</a>
+    <h2 style="margin:0; font-size:17px;">🧮 Casio fx-991</h2>
+    <button class="nav-btn" onclick="document.body.classList.toggle('dark-mode')">🌙 المظهر</button>
+  </nav>
+
+  <div class="casio-body">
+    <div class="casio-header">
+      <div>
+        <div class="brand-name">CASIO <span style="font-size:11px; color:#94a3b8;">GO_TOP</span></div>
+        <div class="model-name">fx-991ES PLUS • NATURAL-V.P.A.M.</div>
+      </div>
+      <div class="solar-panel" title="Solar Power"></div>
+    </div>
+
+    <div class="lcd-screen">
+      <div class="lcd-indicators">
+        <span class="ind-badge" id="angle-mode">DEG</span>
+        <span>MATH</span>
+      </div>
+      <div id="expr-display"></div>
+      <div id="res-display">0</div>
+    </div>
+
+    <div class="sci-grid">
+      <button class="sci-btn" style="color:#fbbf24;" onclick="toggleAngleMode()">DRG</button>
+      <button class="sci-btn" onclick="insertToken('√(')">√■</button>
+      <button class="sci-btn" onclick="insertToken('^2')">x²</button>
+      <button class="sci-btn" onclick="insertToken('^')">xʸ</button>
+      <button class="sci-btn" onclick="insertToken('log(')">log</button>
+      <button class="sci-btn" onclick="insertToken('ln(')">ln</button>
+
+      <button class="sci-btn" onclick="insertToken('sin(')">sin</button>
+      <button class="sci-btn" onclick="insertToken('cos(')">cos</button>
+      <button class="sci-btn" onclick="insertToken('tan(')">tan</button>
+      <button class="sci-btn" onclick="insertToken('!')">x!</button>
+      <button class="sci-btn" onclick="insertToken('(')">(</button>
+      <button class="sci-btn" onclick="insertToken(')')">)</button>
+
+      <button class="sci-btn" onclick="insertToken('asin(')">sin⁻¹</button>
+      <button class="sci-btn" onclick="insertToken('acos(')">cos⁻¹</button>
+      <button class="sci-btn" onclick="insertToken('atan(')">tan⁻¹</button>
+      <button class="sci-btn" onclick="insertToken('π')">π</button>
+      <button class="sci-btn" onclick="insertToken('e')">e</button>
+      <button class="sci-btn" onclick="insertToken('%')">%</button>
+    </div>
+
+    <div class="main-grid">
+      <button class="num-btn" onclick="insertToken('7')">7</button>
+      <button class="num-btn" onclick="insertToken('8')">8</button>
+      <button class="num-btn" onclick="insertToken('9')">9</button>
+      <button class="num-btn del-btn" onclick="deleteLast()">DEL</button>
+      <button class="num-btn ac-btn" onclick="clearAll()">AC</button>
+
+      <button class="num-btn" onclick="insertToken('4')">4</button>
+      <button class="num-btn" onclick="insertToken('5')">5</button>
+      <button class="num-btn" onclick="insertToken('6')">6</button>
+      <button class="num-btn op-btn" onclick="insertToken('×')">×</button>
+      <button class="num-btn op-btn" onclick="insertToken('÷')">÷</button>
+
+      <button class="num-btn" onclick="insertToken('1')">1</button>
+      <button class="num-btn" onclick="insertToken('2')">2</button>
+      <button class="num-btn" onclick="insertToken('3')">3</button>
+      <button class="num-btn op-btn" onclick="insertToken('+')">+</button>
+      <button class="num-btn op-btn" onclick="insertToken('-')">−</button>
+
+      <button class="num-btn" onclick="insertToken('0')">0</button>
+      <button class="num-btn" onclick="insertToken('.')">.</button>
+      <button class="num-btn op-btn" style="font-size:13px;" onclick="insertToken('×10^')">×10ˣ</button>
+      <button class="num-btn op-btn" style="font-size:14px;" onclick="insertToken('Ans')">Ans</button>
+      <button class="num-btn eq-btn" onclick="calculate()">=</button>
+    </div>
+  </div>
+  <script>
+    let expression = '';
+    let lastAns = 0;
+    let isDegree = true;
+
+    const exprEl = document.getElementById('expr-display');
+    const resEl = document.getElementById('res-display');
+
+    function vibrateKey() {
+      if (navigator.vibrate) navigator.vibrate(25);
+    }
+
+    function toggleAngleMode() {
+      vibrateKey();
+      isDegree = !isDegree;
+      document.getElementById('angle-mode').textContent = isDegree ? 'DEG' : 'RAD';
+    }
+
+    function insertToken(token) {
+      vibrateKey();
+      expression += token;
+      exprEl.textContent = expression;
+      exprEl.scrollLeft = exprEl.scrollWidth;
+    }
+
+    function deleteLast() {
+      vibrateKey();
+      const funcs = ['asin(', 'acos(', 'atan(', 'sin(', 'cos(', 'tan(', 'log(', 'ln(', '×10^', 'Ans'];
+      for (let f of funcs) {
+        if (expression.endsWith(f)) {
+          expression = expression.slice(0, -f.length);
+          exprEl.textContent = expression;
+          return;
+        }
+      }
+      expression = expression.slice(0, -1);
+      exprEl.textContent = expression;
+    }
+
+    function clearAll() {
+      vibrateKey();
+      expression = '';
+      exprEl.textContent = '';
+      resEl.textContent = '0';
+    }
+
+    function factorial(n) {
+      if (n < 0 || !Number.isInteger(n)) return NaN;
+      if (n === 0 || n === 1) return 1;
+      let res = 1;
+      for (let i = 2; i <= n; i++) res *= i;
+      return res;
+    }
+
+    function calculate() {
+      vibrateKey();
+      if (!expression.trim()) return;
+
+      try {
+        const openParens = (expression.match(/\(/g) || []).length;
+        const closeParens = (expression.match(/\)/g) || []).length;
+        let evalStr = expression + ')'.repeat(Math.max(0, openParens - closeParens));
+
+        evalStr = evalStr
+          .replace(/×/g, '*')
+          .replace(/÷/g, '/')
+          .replace(/−/g, '-')
+          .replace(/π/g, 'Math.PI')
+          .replace(/\be\b/g, 'Math.E')
+          .replace(/Ans/g, `(${lastAns})`)
+          .replace(/√\(/g, 'Math.sqrt(')
+          .replace(/log\(/g, 'Math.log10(')
+          .replace(/ln\(/g, 'Math.log(')
+          .replace(/\^/g, '**')
+          .replace(/(\d+(?:\.\d+)?)%/g, '($1/100)')
+          .replace(/(\d+)!/g, 'factorial($1)');
+
+        const toRad = isDegree ? '*(Math.PI/180)' : '';
+        const fromRad = isDegree ? '*(180/Math.PI)' : '';
+
+        evalStr = evalStr
+          .replace(/asin\(([^)]+)\)/g, `(Math.asin($1)${fromRad})`)
+          .replace(/acos\(([^)]+)\)/g, `(Math.acos($1)${fromRad})`)
+          .replace(/atan\(([^)]+)\)/g, `(Math.atan($1)${fromRad})`)
+          .replace(/\bsin\(([^)]+)\)/g, `Math.sin(($1)${toRad})`)
+          .replace(/\bcos\(([^)]+)\)/g, `Math.cos(($1)${toRad})`)
+          .replace(/\btan\(([^)]+)\)/g, `Math.tan(($1)${toRad})`);
+
+        let result = Function('factorial', `"use strict"; return (${evalStr});`)(factorial);
+
+        if (!isFinite(result) || isNaN(result)) {
+          resEl.textContent = 'Math ERROR';
+        } else {
+          result = Math.round(result * 1e10) / 1e10;
+          lastAns = result;
+          resEl.textContent = result;
+        }
+      } catch (err) {
+        resEl.textContent = 'Syntax ERROR';
+      }
+    }
+  </script>
+</body>
+</html>

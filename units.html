@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go_Top - محول الأوزان والحرارةوالعملات</title>
+  <link rel="icon" type="image/png" href="Slide1.PNG">
+  <style>
+    :root { --text-color: #ffffff; }
+    body.dark-mode { --text-color: #3e2723; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background-image: url('bridge.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      transition: 0.3s;
+    }
+    body.dark-mode { background-image: url('dark-image.jpg'); }
+    body.dark-mode * { color: var(--text-color) !important; }
+
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    .card h3 {
+      margin-top: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      padding-bottom: 10px;
+      text-align: center;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(0, 0, 0, 0.28);
+      color: inherit;
+      font-size: 16px;
+      outline: none;
+    }
+    option { background: #1e293b; color: #ffffff !important; }
+
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+    .result-box {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 12px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a href="javascript:history.back()" class="nav-btn">⬅ رجوع</a>
+    <h2 style="margin:0; font-size:18px;">العملات، الأوزان والحرارة  ⚖️💰🌡️</h2>
+    <button class="nav-btn" onclick="document.body.classList.toggle('dark-mode')">🌙 المظهر</button>
+  </nav>
+
+  <div class="container">
+
+    <!-- بطاقة محول الأوزان -->
+    <div class="card">
+      <h3>⚖️ محول الأوزان</h3>
+      <input type="number" id="weight-input" value="1" oninput="calcWeight()" placeholder="أدخل الوزن...">
+      <div class="row">
+        <select id="weight-from" onchange="calcWeight()">
+          <option value="kg">كيلوجرام (kg)</option>
+          <option value="g">جرام (g)</option>
+          <option value="lb">باوند / رطل (lb)</option>
+          <option value="oz">أونصة (oz)</option>
+        </select>
+        <select id="weight-to" onchange="calcWeight()">
+          <option value="lb">باوند / رطل (lb)</option>
+          <option value="kg">كيلوجرام (kg)</option>
+          <option value="g">جرام (g)</option>
+          <option value="oz">أونصة (oz)</option>
+        </select>
+      </div>
+      <div class="result-box" id="weight-result">2.20 lb</div>
+    </div>
+
+    <!-- بطاقة محول الحرارة -->
+    <div class="card">
+      <h3>🌡️ محول درجات الحرارة</h3>
+      <input type="number" id="temp-input" value="25" oninput="calcTemp()" placeholder="أدخل درجة الحرارة...">
+      <div class="row">
+        <select id="temp-from" onchange="calcTemp()">
+          <option value="C">درجة مئوية (°C)</option>
+          <option value="F">فهرنهايت (°F)</option>
+          <option value="K">كلفن (K)</option>
+        </select>
+        <select id="temp-to" onchange="calcTemp()">
+          <option value="F">فهرنهايت (°F)</option>
+          <option value="C">درجة مئوية (°C)</option>
+          <option value="K">كلفن (K)</option>
+        </select>
+      </div>
+      <div class="result-box" id="temp-result" style="color:#4ade80; border-color:rgba(74,222,128,0.5);">77.0 °F</div>
+    </div>
+    <!-- بطاقة محول العملات (31 عملة عالمية وعربية) -->
+    <div class="card">
+      <h3>💱 محول العملات (31 عملة)</h3>
+      <input type="number" id="curr-amount" value="1" oninput="convertCurrency()" placeholder="أدخل المبلغ...">
+      <div class="row">
+        <select id="curr-from" onchange="convertCurrency()"></select>
+        <select id="curr-to" onchange="convertCurrency()"></select>
+      </div>
+      <div class="result-box" id="curr-result" style="color:#fbbf24; border-color:rgba(251,191,36,0.5);">جاري الحساب...</div>
+      <div id="rate-status" style="font-size:11px; opacity:0.75; text-align:center; margin-top:8px;">⏳ جاري تحديث الأسعار الحية...</div>
+    </div>
+
+  </div>
+
+  <script>
+    const weightInGrams = { kg: 1000, g: 1, lb: 453.592, oz: 28.3495 };
+
+    function calcWeight() {
+      const val = parseFloat(document.getElementById('weight-input').value);
+      const from = document.getElementById('weight-from').value;
+      const to = document.getElementById('weight-to').value;
+      const resEl = document.getElementById('weight-result');
+
+      if (isNaN(val)) { resEl.textContent = '0'; return; }
+      const grams = val * weightInGrams[from];
+      const finalVal = grams / weightInGrams[to];
+      resEl.textContent = `${Number(finalVal.toFixed(3))} ${to}`;
+    }
+
+    function calcTemp() {
+      const val = parseFloat(document.getElementById('temp-input').value);
+      const from = document.getElementById('temp-from').value;
+      const to = document.getElementById('temp-to').value;
+      const resEl = document.getElementById('temp-result');
+
+      if (isNaN(val)) { resEl.textContent = '0'; return; }
+
+      let celsius = val;
+      if (from === 'F') celsius = (val - 32) * 5 / 9;
+      else if (from === 'K') celsius = val - 273.15;
+
+      let result = celsius;
+      if (to === 'F') result = (celsius * 9 / 5) + 32;
+      else if (to === 'K') result = celsius + 273.15;
+
+      const unitSymbol = to === 'K' ? 'K' : `°${to}`;
+      resEl.textContent = `${Number(result.toFixed(2))} ${unitSymbol}`;
+    }
+    // قائمة الـ 31 عملة الأكثر شيوعاً (عربية وعالمية)
+    const CURRENCIES = [
+      { code: 'EGP', name: '🇪🇬 جنيه مصري (EGP)' },
+      { code: 'USD', name: '🇺🇸 دولار أمريكي (USD)' },
+      { code: 'SAR', name: '🇸🇦 ريال سعودي (SAR)' },
+      { code: 'AED', name: '🇦🇪 درهم إماراتي (AED)' },
+      { code: 'EUR', name: '🇪🇺 يورو أوروبي (EUR)' },
+      { code: 'GBP', name: '🇬🇧 جنيه إسترليني (GBP)' },
+      { code: 'KWD', name: '🇰🇼 دينار كويتي (KWD)' },
+      { code: 'QAR', name: '🇶🇦 ريال قطري (QAR)' },
+      { code: 'BHD', name: '🇧🇭 دينار بحريني (BHD)' },
+      { code: 'OMR', name: '🇴🇲 ريال عماني (OMR)' },
+      { code: 'JOD', name: '🇯🇴 دينار أردني (JOD)' },
+      { code: 'IQD', name: '🇮🇶 دينار عراقي (IQD)' },
+      { code: 'LBP', name: '🇱🇧 ليرة لبنانية (LBP)' },
+      { code: 'SYP', name: '🇸🇾 ليرة سورية (SYP)' },
+      { code: 'LYD', name: '🇱🇾 دينار ليبي (LYD)' },
+      { code: 'TND', name: '🇹🇳 دينار تونسي (TND)' },
+      { code: 'DZD', name: '🇩🇿 دينار جزائري (DZD)' },
+      { code: 'MAD', name: '🇲🇦 درهم مغربي (MAD)' },
+      { code: 'SDG', name: '🇸🇩 جنيه سوداني (SDG)' },
+      { code: 'YER', name: '🇾🇪 ريال يمني (YER)' },
+      { code: 'TRY', name: '🇹🇷 ليرة تركية (TRY)' },
+      { code: 'CAD', name: '🇨🇦 دولار كندي (CAD)' },
+      { code: 'AUD', name: '🇦🇺 دولار أسترالي (AUD)' },
+      { code: 'CHF', name: '🇨🇭 فرنك سويسري (CHF)' },
+      { code: 'JPY', name: '🇯🇵 ين ياباني (JPY)' },
+      { code: 'CNY', name: '🇨🇳 يوان صيني (CNY)' },
+      { code: 'INR', name: '🇮🇳 روبية هندية (INR)' },
+      { code: 'RUB', name: '🇷🇺 روبل روسي (RUB)' },
+      { code: 'BRL', name: '🇧🇷 ريال برازيلي (BRL)' },
+      { code: 'KRW', name: '🇰🇷 وون كوري جنوبي (KRW)' },
+      { code: 'ZAR', name: '🇿🇦 راند جنوب أفريقي (ZAR)' }
+    ];
+
+    // أسعار احتياطية مقابل الدولار (تعمل تلقائياً لو انقطع الإنترنت)
+    let exchangeRates = {
+      USD: 1, EGP: 50.5, SAR: 3.75, AED: 3.67, EUR: 0.92, GBP: 0.79,
+      KWD: 0.31, QAR: 3.64, BHD: 0.38, OMR: 0.38, JOD: 0.71, IQD: 1310,
+      LBP: 89500, SYP: 13000, LYD: 4.85, TND: 3.12, DZD: 134, MAD: 9.9,
+      SDG: 600, YER: 250, TRY: 35.2, CAD: 1.40, AUD: 1.54, CHF: 0.88,
+      JPY: 154, CNY: 7.25, INR: 84.5, RUB: 100, BRL: 5.8, KRW: 1400, ZAR: 18.1
+    };
+
+    // تعبئة القوائم المنسدلة بالـ 31 عملة
+    const fromSelect = document.getElementById('curr-from');
+    const toSelect = document.getElementById('curr-to');
+
+    CURRENCIES.forEach(c => {
+      fromSelect.add(new Option(c.name, c.code));
+      toSelect.add(new Option(c.name, c.code));
+    });
+
+    // القيم الافتراضية عند الفتح (من دولار إلى جنيه مصري)
+    fromSelect.value = 'USD';
+    toSelect.value = 'EGP';
+
+    function convertCurrency() {
+      const amount = parseFloat(document.getElementById('curr-amount').value);
+      const from = fromSelect.value;
+      const to = toSelect.value;
+      const resEl = document.getElementById('curr-result');
+
+      if (isNaN(amount)) {
+        resEl.textContent = '0.00';
+        return;
+      }
+
+      const inUSD = amount / (exchangeRates[from] || 1);
+      const result = inUSD * (exchangeRates[to] || 1);
+      resEl.textContent = `${result.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${to}`;
+    }
+
+    // جلب أحدث أسعار الصرف الحية من الإنترنت مجاناً
+    async function fetchLiveRates() {
+      const statusEl = document.getElementById('rate-status');
+      try {
+        const res = await fetch('https://er-api.com');
+        const data = await res.json();
+        if (data && data.rates) {
+          exchangeRates = { ...exchangeRates, ...data.rates };
+          statusEl.textContent = '🟢 الأسعار محدثة لحظياً من السوق العالمي';
+          convertCurrency();
+        }
+      } catch (e) {
+        statusEl.textContent = '🟡 وضع عدم الاتصال (يتم الحساب بآخر أسعار محفوظة)';
+        convertCurrency();
+      }
+    }
+
+    convertCurrency();
+    fetchLiveRates();
+  </script>
+</body>
+</html>
